@@ -1,0 +1,78 @@
+@startuml
+' CrisisSync - Activity Diagram 1: Reserve Resource Package
+' Source: UC-16 Reserve Resource Package, UC-29 Handle Reservation Failure, UC-24 Report Task Completion
+' Swimlanes: actors (Dispatcher, Field Commander) and controllers (ReservationController, TaskController).
+' Every extension of the use cases is a Decision with a guard on every exit.
+
+|Dispatcher|
+start
+:Select a Ready task and request to reserve its resource package;
+
+|ReservationController|
+:Display the required package and the available resources;
+
+repeat
+  |Dispatcher|
+  :Select one available resource per item and confirm;
+  |ReservationController|
+  :Validate the selection;
+backward :Indicate the missing or invalid item;
+repeat while () is ([selection incomplete or not exactly one Field Commander]) not ([selection complete])
+
+:Lock the selected resources and verify that all are available;
+
+if () then ([all resources available])
+  :Update the resources to Reserved in a single transaction;
+  |TaskController|
+  :Change the task to Active and record the reservation in the audit log;
+  |ReservationController|
+  :Push the new statuses to all stations and confirm to the Dispatcher;
+else ([at least one resource is unavailable])
+  :Roll back the whole transaction (no resource is reserved);
+  :Show a failure message naming the unavailable resources;
+  :Refresh the Dispatcher's screen (the task stays Ready);
+  stop
+endif
+
+|Field Commander|
+:Perform the task in the field;
+:Report that the task is completed;
+
+|TaskController|
+:Verify the commander and the task state;
+
+if () then ([user is not the task's commander])
+  :Reject the report and show an error message;
+  stop
+else ([user is the task's commander])
+endif
+
+if () then ([task is not Active])
+  :Show the current task state and refresh the screen;
+  stop
+else ([task is Active])
+endif
+
+:Change the task to Completed and record the completion time;
+
+fork
+  |ReservationController|
+  :Release all resources of the task;
+fork again
+  |TaskController|
+  :Move to Ready every dependent task whose prerequisites are all Completed;
+end fork
+
+|TaskController|
+if () then ([update succeeded])
+  :Record the changes in the audit log;
+  |ReservationController|
+  :Push the changes to all stations and confirm to the Field Commander;
+else ([database error])
+  |TaskController|
+  :Roll back the completion, the release and the dependent-task updates;
+  :Show an error message;
+endif
+
+stop
+@enduml
