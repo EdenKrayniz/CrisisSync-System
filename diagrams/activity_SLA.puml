@@ -1,0 +1,86 @@
+@startuml
+' CrisisSync - Activity Diagram 2: Generate and View SLA Report
+' Source: UC-07 Generate SLA Report, UC-08 Generate Monthly Reports, UC-05 View Reports
+' Requirements: FR-05, FR-06, FR-07 (TC-06 to TC-10)
+' Swimlanes: actors (System Administrator, System Clock / Scheduler) and a controller (ReportController).
+' The System Clock / Scheduler lane is on the right, as non-human actors are in the Use Case diagram;
+' this also keeps its arrow apart from the System Administrator's arrow.
+'
+' Written for the course PlantUML plugin for Visual Paradigm 18.1 (same rules as Activity Diagram 1):
+' - Every decision has a question, so the diamond gets a name.
+' - Every guard is written as "-> [guard];" right before the first action of its branch.
+' - No branch is empty.
+' - The month check is a repeat loop, because it shows the real order
+'   (select -> check -> error -> select again). The plugin skips "repeat",
+'   so after the import add these by hand in the ReportController and System Administrator lanes:
+'   a merge node, "Select a month", the decision "Has the selected month ended?"
+'   with [current or future month] / [past month], and "Show an error message ...".
+'
+' After the import into Visual Paradigm: replace the first decision ("How is the report requested?")
+' with two initial nodes, one in each actor lane, both connected to the merge node that follows it.
+
+' Swimlane order: human actor, controller, non-human actor.
+|System Administrator|
+|ReportController|
+|System Clock / Scheduler|
+
+|System Administrator|
+start
+
+if (How is the report requested?) then
+  -> [on demand];
+  :Open the SLA report screen;
+  |ReportController|
+  :Display the month selection;
+
+  repeat
+    |System Administrator|
+    :Select a month;
+    |ReportController|
+  backward :Show an error message that only a past month can be selected;
+  repeat while (Has the selected month ended?) is ([current or future month]) not ([past month])
+else
+  |System Clock / Scheduler|
+  -> [end of month];
+  :Signal the end of the month;
+  |ReportController|
+  :Use the month that has just ended;
+endif
+
+|ReportController|
+:Retrieve the events completed in the month (cancelled events are excluded);
+
+if (Did the retrieval succeed?) then
+  -> [events retrieved];
+  :Check whether any event was completed in the month;
+else
+  -> [database error];
+  :Store no report and report the failure to the System Administrator;
+  stop
+endif
+
+if (Was any event completed in the month?) then
+  -> [events found];
+  :Calculate for each event the time from its opening to the completion of its last task;
+  :Calculate the average time for each event type that has completed events;
+else
+  -> [no completed events];
+  :Add a note that no events were completed in the month;
+endif
+
+:Build the SLA report;
+
+fork
+  :Store the report;
+fork again
+  if (Who requested the report?) then
+    -> [on demand];
+    :Display the report to the System Administrator;
+  else
+    -> [end of month];
+    :Mark the report as available in View Reports;
+  endif
+end fork
+
+stop
+@enduml
