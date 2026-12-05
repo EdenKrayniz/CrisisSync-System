@@ -1,4 +1,4 @@
-package client.boundary;
+package client.control;
 
 import ocsf.client.AbstractClient;
 
