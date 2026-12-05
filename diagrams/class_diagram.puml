@@ -322,6 +322,7 @@ class EventStatusScreen <<boundary>> {
   + onAutoAllocate()
   + onCancelTask()
   + onReportCompletion()
+  + onReplaceEquipment()
   + showEventStatus(event : EmergencyEvent, tasks : List<Task>)
   + showConflict(message : String)
 }
@@ -408,6 +409,7 @@ class ClientTaskController <<control>> {
 class ClientReservationController <<control>> {
   + reservePackage(taskId : int, resourceIds : List<Integer>)
   + autoAllocate(taskId : int, criterion : String)
+  + replaceEquipment(taskId : int, faultyEquipmentId : int, replacementEquipmentId : int)
 }
 
 class ClientReportController <<control>> {
@@ -463,6 +465,7 @@ class ReservationController <<control>> {
   + autoAllocate(taskId : int, criterion : String) : boolean
   + registerStrategy(criterion : String, strategy : AllocationStrategy)
   + releaseResources(taskId : int)
+  + replaceEquipment(taskId : int, faultyEquipmentId : int, replacementEquipmentId : int) : boolean
 }
 
 class ReportController <<control>> {
@@ -742,6 +745,7 @@ class ReservationDAO <<control>> {
   + reserveAllOrNothing(taskId : int, resourceIds : List<Integer>) : boolean
   + releaseByTask(taskId : int)
   + findInMonth(month : YearMonth) : List<Reservation>
+  + replaceEquipmentAtomically(taskId : int, faultyEquipmentId : int, replacementEquipmentId : int) : boolean
 }
 
 class ReportDAO <<control>> {
