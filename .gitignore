@@ -27,6 +27,5 @@ replay_pid*
 target/
 out/
 *.class
-*.vpp.bak
+*.vpp.bak*
 *.vpp.lck
-/G17_Assignment2.vpp.bak_000f
