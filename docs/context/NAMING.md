@@ -34,6 +34,8 @@ Fill in during **#9 Class Diagram**. Every prototype class must appear here and 
 | `EquipmentType` | enum | `common.entity` | `Ambulance`, `FireTruck`, `Bulldozer`, `DecontaminationTent`, `Generator` — same text as the `equipment_type` column (#8) |
 | `Message` | entity | `common.protocol` | Envelope sent over OCSF: `type` + `payload`; `Serializable` (#8) |
 | `MessageType` | enum | `common.protocol` | The six message types below (#8) |
+| `EquipmentDAO` | control (DAO) | `server.dao` | `findAll(): List<Equipment>`, `findById(equipmentId: int): Equipment`, `update(changed: Equipment): boolean` — `true` = 1 row updated, `false` = version changed (conflict) (#11) |
+| `DatabaseConfig` | control (DAO) | `server.dao` | MySQL URL, user and password; the password comes from the `DB_PASSWORD` environment variable (#11) |
 
 ## Enums and fixed values
 
