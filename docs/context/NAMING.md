@@ -15,12 +15,13 @@ From Assignment 2 (Package Diagram section):
 | `client.control` | Client logic and the connection to the server (OCSF) |
 | `common.entity` | Data classes shared by client and server |
 | `common.protocol` | Messages between client and server |
+| `server.boundary` | Server Monitor UI (JavaFX) |
 | `server.control` | Server logic (OCSF server) |
 | `server.dao` | Database access (JDBC) |
 
 Infrastructure: `javafx`, `ocsf`, `jdbc`.
 
-- **TO DECIDE (#3 Package Diagram):** which package holds the Server Monitor UI (JavaFX).
+- **DECIDED (#3 Package Diagram):** The Server Monitor UI (JavaFX) is located in `server.boundary`.
 
 ## Classes
 

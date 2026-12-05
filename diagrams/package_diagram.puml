@@ -1,0 +1,44 @@
+@startuml
+title CrisisSync - Package Diagram
+
+' Client layer
+package "client.boundary" as ClientBoundary {}
+package "client.control" as ClientControl {}
+
+' Shared layer
+package "common.entity" as CommonEntity {}
+package "common.protocol" as CommonProtocol {}
+
+' Server layer
+package "server.boundary" as ServerBoundary {}
+package "server.control" as ServerControl {}
+package "server.dao" as ServerDAO {}
+
+' External infrastructure
+package "javafx" as JavaFX {}
+package "ocsf" as OCSF {}
+package "jdbc" as JDBC {}
+
+' Client dependencies
+ClientBoundary ..> ClientControl : <<import>>
+ClientControl ..> CommonProtocol : <<import>>
+ClientControl ..> CommonEntity : <<import>>
+
+' Server dependencies
+ServerBoundary ..> ServerControl : <<import>>
+ServerControl ..> ServerDAO : <<import>>
+ServerControl ..> CommonProtocol : <<import>>
+ServerControl ..> CommonEntity : <<import>>
+ServerDAO ..> CommonEntity : <<import>>
+
+' Shared dependencies
+CommonProtocol ..> CommonEntity : <<import>>
+
+' Infrastructure dependencies
+ClientBoundary ..> JavaFX : <<access>>
+ServerBoundary ..> JavaFX : <<access>>
+ClientControl ..> OCSF : <<access>>
+ServerControl ..> OCSF : <<access>>
+ServerDAO ..> JDBC : <<access>>
+
+@enduml
