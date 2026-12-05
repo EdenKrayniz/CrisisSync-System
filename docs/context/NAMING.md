@@ -29,7 +29,11 @@ Fill in during **#9 Class Diagram**. Every prototype class must appear here and 
 
 | Class | Stereotype | Package | Notes |
 |---|---|---|---|
-| | | | |
+| `Equipment` | entity | `common.entity` | One row of the `Equipment` table; `Serializable` (#8) |
+| `EquipmentStatus` | enum | `common.entity` | `Available`, `Reserved`, `OutOfService` — same text as the `status` column (#8) |
+| `EquipmentType` | enum | `common.entity` | `Ambulance`, `FireTruck`, `Bulldozer`, `DecontaminationTent`, `Generator` — same text as the `equipment_type` column (#8) |
+| `Message` | entity | `common.protocol` | Envelope sent over OCSF: `type` + `payload`; `Serializable` (#8) |
+| `MessageType` | enum | `common.protocol` | The six message types below (#8) |
 
 ## Enums and fixed values
 
@@ -69,8 +73,17 @@ Schema `crisissync_proto`, table `Equipment`:
 
 ## Messages between client and server
 
-- **TO DECIDE (#8 Message protocol):** the message types. Proposal in task #8:
-  `GET_ALL_EQUIPMENT`, `EQUIPMENT_LIST`, `UPDATE_EQUIPMENT`, `UPDATE_OK`, `CONFLICT`, `EQUIPMENT_UPDATED`.
+**DECIDED (#8):** every message is a `common.protocol.Message` with a `MessageType` and a `payload`.
+The receiver reads `getType()` and casts `getPayload()` according to this table.
+
+| `MessageType` | Sent by | `payload` |
+|---|---|---|
+| `GET_ALL_EQUIPMENT` | client → server | `null` |
+| `EQUIPMENT_LIST` | server → that client | `ArrayList<Equipment>` (all rows) |
+| `UPDATE_EQUIPMENT` | client → server | `Equipment` with the new `status` and `currentStationId`, and the `version` the client saw |
+| `UPDATE_OK` | server → that client | the updated `Equipment` (new `version`) |
+| `CONFLICT` | server → that client | `String` reason |
+| `EQUIPMENT_UPDATED` | server → all clients (`sendToAllClients`) | the updated `Equipment` |
 
 ## Files
 
