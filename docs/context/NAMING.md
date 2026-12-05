@@ -32,10 +32,11 @@ Fill in during **#9 Class Diagram**. Every prototype class must appear here and 
 | `Equipment` | entity | `common.entity` | One row of the `Equipment` table; `Serializable` (#8) |
 | `EquipmentStatus` | enum | `common.entity` | `Available`, `Reserved`, `OutOfService` — same text as the `status` column (#8) |
 | `EquipmentType` | enum | `common.entity` | `Ambulance`, `FireTruck`, `Bulldozer`, `DecontaminationTent`, `Generator` — same text as the `equipment_type` column (#8) |
-| `Message` | entity | `common.protocol` | Envelope sent over OCSF: `type` + `payload`; `Serializable` (#8) |
-| `MessageType` | enum | `common.protocol` | The six message types below (#8) |
-| `EquipmentDAO` | control (DAO) | `server.dao` | `findAll(): List<Equipment>`, `findById(equipmentId: int): Equipment`, `update(changed: Equipment): boolean` — `true` = 1 row updated, `false` = version changed (conflict) (#11) |
-| `DatabaseConfig` | control (DAO) | `server.dao` | MySQL URL, user and password; the password comes from the `DB_PASSWORD` environment variable (#11) |
+| `MessageType` | enum | `common.protocol` | `GET_ALL_EQUIPMENT`, `UPDATE_EQUIPMENT`, `EQUIPMENT_UPDATED` — the action inside `MessageEnvelope` (#8, aligned with #9) |
+| `UpdateEquipmentRequest` | entity | `common.protocol` | Payload of `UPDATE_EQUIPMENT`: `equipmentId`, `newStatus`, `stationId`, `expectedVersion`; `Serializable` (#8, aligned with #9) |
+| `MessageEnvelope` | entity | `il.ac.braude.ocsfplus.protocol` (course framework) | Every message between client and server; `ResponseStatus` `OK` / `CONFLICT` for answers (reused, not ours) |
+| `EquipmentDAO` | control | `server.dao` | `findAll(): List<Equipment>`, `findById(equipmentId: int): Equipment`, `insert(item: Equipment)`, `updateIfVersionMatches(equipmentId: int, newStatus: EquipmentStatus, stationId: int, expectedVersion: int): boolean` — `true` = 1 row updated, `false` = conflict (#11). **`findById` is not yet in the Class Diagram: add it (the server needs it to send the updated item).** |
+| `DatabaseConnector` | control | `server.dao` | `openConnection(): Connection`; attributes `url`, `username`; the password comes from the `DB_PASSWORD` environment variable (#11) |
 
 ## Enums and fixed values
 
@@ -75,17 +76,17 @@ Schema `crisissync_proto`, table `Equipment`:
 
 ## Messages between client and server
 
-**DECIDED (#8):** every message is a `common.protocol.Message` with a `MessageType` and a `payload`.
-The receiver reads `getType()` and casts `getPayload()` according to this table.
+**DECIDED (#8, aligned with the Class Diagram #9):** every message is the course `MessageEnvelope` (braude-ocsf-plus).
+Its action is a `common.protocol.MessageType`. The server is `CrisisSyncServer extends EnhancedServer`.
+The answer to a request comes back with the same action and a `ResponseStatus` (`OK` or `CONFLICT`).
 
-| `MessageType` | Sent by | `payload` |
-|---|---|---|
-| `GET_ALL_EQUIPMENT` | client → server | `null` |
-| `EQUIPMENT_LIST` | server → that client | `ArrayList<Equipment>` (all rows) |
-| `UPDATE_EQUIPMENT` | client → server | `Equipment` with the new `status` and `currentStationId`, and the `version` the client saw |
-| `UPDATE_OK` | server → that client | the updated `Equipment` (new `version`) |
-| `CONFLICT` | server → that client | `String` reason |
-| `EQUIPMENT_UPDATED` | server → all clients (`sendToAllClients`) | the updated `Equipment` |
+| `MessageType` | Kind | Request payload | Answer |
+|---|---|---|---|
+| `GET_ALL_EQUIPMENT` | request, client → server | `null` | `OK` + `ArrayList<Equipment>` (all rows) |
+| `UPDATE_EQUIPMENT` | request, client → server | `UpdateEquipmentRequest` (with the `expectedVersion` the client saw) | `OK` + the updated `Equipment`, or `CONFLICT` + reason |
+| `EQUIPMENT_UPDATED` | push, server → all clients (`sendToAllClients`) | the updated `Equipment` | — |
+
+- **TO DECIDE (#9):** in the Class Diagram `Equipment` extends `Resource` and is linked to `Station`; in the prototype code `Equipment` is flat (`equipmentId`, `currentStationId`), the same as the table. Decide whether the diagram shows the prototype `Equipment` as is, or the code follows the full model.
 
 ## Files
 
