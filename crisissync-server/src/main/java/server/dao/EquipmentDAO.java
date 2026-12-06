@@ -33,10 +33,14 @@ public class EquipmentDAO {
             "INSERT INTO Equipment (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?)";
 
     // Optimistic locking: the row changes only if its version is still the one the client saw.
+    // Reserving also needs the item to be Available right now (assignment part B, section 4),
+    // so a faulty (OutOfService) or already Reserved item cannot be reserved.
+    // Other updates (release, report fault, return to service) only check the version.
     private static final String UPDATE_IF_VERSION_MATCHES =
             "UPDATE Equipment "
             + "SET status = ?, current_station_id = ?, last_status_update = NOW(), version = version + 1 "
-            + "WHERE equipment_id = ? AND version = ?";
+            + "WHERE equipment_id = ? AND version = ? "
+            + "AND (? <> 'Reserved' OR status = 'Available')";
 
     private final DatabaseConnector connector;
 
@@ -85,9 +89,12 @@ public class EquipmentDAO {
 
     /**
      * Saves the new status and station of an item, only if nobody changed it since the client read it.
+     * When the new status is Reserved, the item must also be Available right now.
+     * Both checks are in the same UPDATE, so the check and the change happen as one atomic step.
      *
      * @param expectedVersion the version the client saw
-     * @return true if the row was updated (1 row), false if another client changed it first (0 rows)
+     * @return true if the row was updated (1 row); false if another client changed it first,
+     *         or if a reservation was asked for an item that is not Available (0 rows)
      */
     public boolean updateIfVersionMatches(int equipmentId, EquipmentStatus newStatus,
                                           int stationId, int expectedVersion) throws SQLException {
@@ -97,6 +104,7 @@ public class EquipmentDAO {
             ps.setInt(2, stationId);
             ps.setInt(3, equipmentId);
             ps.setInt(4, expectedVersion);
+            ps.setString(5, newStatus.name());
             return ps.executeUpdate() == 1;
         }
     }
