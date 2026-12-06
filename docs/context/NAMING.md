@@ -32,11 +32,15 @@ Fill in during **#9 Class Diagram**. Every prototype class must appear here and 
 | `Equipment` | entity | `common.entity` | One row of the `Equipment` table; `Serializable` (#8) |
 | `EquipmentStatus` | enum | `common.entity` | `Available`, `Reserved`, `OutOfService` — same text as the `status` column (#8) |
 | `EquipmentType` | enum | `common.entity` | `Ambulance`, `FireTruck`, `Bulldozer`, `DecontaminationTent`, `Generator` — same text as the `equipment_type` column (#8) |
-| `MessageType` | enum | `common.protocol` | `GET_ALL_EQUIPMENT`, `UPDATE_EQUIPMENT`, `EQUIPMENT_UPDATED` — the action inside `MessageEnvelope` (#8, aligned with #9) |
+| `MessageType` | enum | `common.protocol` | The action inside `MessageEnvelope`: 25 request actions (one per client-controller method) + 3 pushes (`EQUIPMENT_UPDATED`, `CREW_UPDATED`, `EVENT_UPDATED`); full list in the Class Diagram (#9). The prototype uses `GET_ALL_EQUIPMENT`, `UPDATE_EQUIPMENT`, `EQUIPMENT_UPDATED` (#8) |
 | `UpdateEquipmentRequest` | entity | `common.protocol` | Payload of `UPDATE_EQUIPMENT`: `equipmentId`, `newStatus`, `stationId`, `expectedVersion`; `Serializable` (#8, aligned with #9) |
 | `MessageEnvelope` | entity | `il.ac.braude.ocsfplus.protocol` (course framework) | Every message between client and server; `ResponseStatus` `OK` / `CONFLICT` for answers (reused, not ours) |
-| `EquipmentDAO` | control | `server.dao` | `findAll(): List<Equipment>`, `findById(equipmentId: int): Equipment`, `insert(item: Equipment)`, `updateIfVersionMatches(equipmentId: int, newStatus: EquipmentStatus, stationId: int, expectedVersion: int): boolean` — `true` = 1 row updated, `false` = conflict (#11). **`findById` is not yet in the Class Diagram: add it (the server needs it to send the updated item).** |
+| `EquipmentDAO` | control | `server.dao` | `findAll(): List<Equipment>`, `findById(equipmentId: int): Equipment`, `insert(item: Equipment)`, `updateIfVersionMatches(equipmentId: int, newStatus: EquipmentStatus, stationId: int, expectedVersion: int): boolean` — `true` = 1 row updated, `false` = conflict; reserving also needs status `Available` (#11) |
 | `DatabaseConnector` | control | `server.dao` | `openConnection(): Connection`; attributes `url`, `username`; the password comes from the `DB_PASSWORD` environment variable (#11) |
+| `AllocationStrategy` | control (abstract) | `server.control` | Strategy pattern: `rankCandidates(candidates: List<Resource>, event: EmergencyEvent): List<Resource>` (#9, #10) |
+| `NearestResourceStrategy` | control | `server.control` | Concrete strategy: closest resources first (#9, #10) |
+| `LeastUsedResourceStrategy` | control | `server.control` | Concrete strategy: least-used resources first (#9, #10) |
+| `ServerLauncher` / `ClientLauncher` | — | `server.control` / `client.control` | Skeleton entry points of the two JARs (#7). **TO DECIDE (#12, #14, #18):** the Class Diagram has `ServerApp` / `ClientApp` — rename the launchers or add them to the diagram, so code and diagram use the same names. |
 
 ## Enums and fixed values
 
@@ -58,7 +62,7 @@ From Assignment 2 (prototype database):
 | Equipment status (prototype) | Available, Reserved, OutOfService |
 | Equipment type (prototype) | Ambulance, FireTruck, Bulldozer, DecontaminationTent, Generator |
 
-- **TO DECIDE (#9 Class Diagram):** the full system uses "Faulty / In Maintenance" and the prototype uses "OutOfService". Decide whether the model uses one name for both.
+- **DECIDED (#9 Class Diagram):** one name for both. `EquipmentStatus` is `Available`, `Reserved`, `OutOfService` in the model and in the prototype ("Faulty / In Maintenance" = `OutOfService`).
 
 ## Prototype database
 
@@ -86,7 +90,7 @@ The answer to a request comes back with the same action and a `ResponseStatus` (
 | `UPDATE_EQUIPMENT` | request, client → server | `UpdateEquipmentRequest` (with the `expectedVersion` the client saw) | `OK` + the updated `Equipment`, or `CONFLICT` + reason |
 | `EQUIPMENT_UPDATED` | push, server → all clients (`sendToAllClients`) | the updated `Equipment` | — |
 
-- **TO DECIDE (#9):** in the Class Diagram `Equipment` extends `Resource` and is linked to `Station`; in the prototype code `Equipment` is flat (`equipmentId`, `currentStationId`), the same as the table. Decide whether the diagram shows the prototype `Equipment` as is, or the code follows the full model.
+- **DECIDED (#9):** the Class Diagram shows the full model (`Equipment` extends `Resource` and is linked to `Station`). The prototype code keeps a flat `Equipment` (`equipmentId`, `currentStationId`), the same as the table. This is a prototype simplification, to be explained in `ARCHITECTURE.md`.
 
 ## Files
 
