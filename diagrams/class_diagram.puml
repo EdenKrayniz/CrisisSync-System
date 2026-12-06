@@ -87,6 +87,7 @@ class EmergencyEvent <<entity>> {
   + canBeClosed() : boolean
   + countCompletedTasks() : int
   + elapsedTime() : Duration
+  + handlingTime() : Duration
 }
 
 class Task <<entity>> {
@@ -96,6 +97,7 @@ class Task <<entity>> {
   - state : TaskState
   - activatedAt : LocalDateTime [0..1]
   - completedAt : LocalDateTime [0..1]
+  - cancelledAt : LocalDateTime [0..1]
   + isOverdue() : boolean
   + hasOpenPrerequisites() : boolean
   + canChangeDependencies() : boolean
@@ -241,6 +243,7 @@ enum AuditAction {
   SettlementProcessed
   TaskStateChanged
   ResourceUpdated
+  ReportGenerationFailed
 }
 
 ' ===================== Relationships between entities =====================
@@ -271,7 +274,7 @@ EmergencyEvent "1" *-- "0..1" CostSummary : has
 EmergencyEvent "1" *-- "0..1" SettlementApproval : is settled by
 
 ' Audit log
-AuditLogEntry "0..*" -- "1" User : is performed by
+AuditLogEntry "0..*" -- "0..1" User : is performed by
 AuditLogEntry "0..*" -- "0..1" EmergencyEvent : refers to
 
 ' =====================================================================
@@ -303,6 +306,7 @@ class ReportScreen <<boundary>> {
   + onGenerateReport()
   + onSelectReport()
   + showReport(report : Report)
+  + showReports(reports : List<Report>)
   + showError(message : String)
 }
 
@@ -421,6 +425,7 @@ class ClientReportController <<control>> {
   + generateSlaReport(month : YearMonth)
   + generateUtilizationReport(month : YearMonth)
   + loadReports()
+  + selectReport(reportId : int)
 }
 
 ' ---------- server.control ----------
@@ -484,6 +489,7 @@ class ReportController <<control>> {
 
 class AuditLogController <<control>> {
   + record(action : AuditAction, userId : int, eventId : int, details : String)
+  + recordSystemAction(action : AuditAction, details : String)
   + getEventHistory(from : LocalDate, to : LocalDate, type : EventType, state : EventState) : List<EmergencyEvent>
   + getTimeline(eventId : int) : List<AuditLogEntry>
 }
@@ -545,6 +551,7 @@ EventController "1" -- "1" AuditLogController : records actions in
 TaskController "1" -- "1" AuditLogController : records actions in
 ReservationController "1" -- "1" AuditLogController : records actions in
 ResourceController "1" -- "1" AuditLogController : records actions in
+ReportController "1" -- "1" AuditLogController : records actions in
 
 ' ---------- Relationships: server controllers manage entities ----------
 

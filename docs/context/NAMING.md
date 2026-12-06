@@ -40,6 +40,14 @@ Fill in during **#9 Class Diagram**. Every prototype class must appear here and 
 | `AllocationStrategy` | control (abstract) | `server.control` | Strategy pattern: `rankCandidates(candidates: List<Resource>, event: EmergencyEvent): List<Resource>` (#9, #10) |
 | `NearestResourceStrategy` | control | `server.control` | Concrete strategy: closest resources first (#9, #10) |
 | `LeastUsedResourceStrategy` | control | `server.control` | Concrete strategy: least-used resources first (#9, #10) |
+| `ReportScreen` | boundary | `client.boundary` | `showReports(reports: List<Report>)` shows the stored reports; `showReport(report: Report)` shows one (#9, #21) |
+| `ClientReportController` | control | `client.control` | `selectReport(reportId: int)` picks a report from the list already loaded by `GET_REPORTS` — local, no server call (#9, #21) |
+| `EmergencyEvent` | entity | `common.entity` | `handlingTime(): Duration` = from `openedAt` to the moment its last task reached a final state (latest `completedAt` or `cancelledAt` of its tasks), used by the SLA report (UC-07, FR-06). `elapsedTime()` is the live time for the timeline (#9, #21) |
+| `EventDAO` | control | `server.dao` | `findCompletedInMonth(month: YearMonth)` returns events that are not cancelled, have at least one task, and whose last task reached a final state (`Completed` or `Cancelled`) in that month (UC-07, FR-06) (#9, #21) |
+| `Task` | entity | `common.entity` | `cancelledAt: LocalDateTime [0..1]` is set when the task is cancelled, so a cancelled last task still gives the event its end time (#9, #21) |
+| `SlaReport` | entity | `common.entity` | No `note` field. A type with no completed events has no entry in `averageTimeByEventType`; an empty map = no completed events in the month. `ReportScreen.showReport` then shows the note "No completed events" (UC-07 2.a, TC-09) (#9, #21) |
+| `AuditLogController` | control | `server.control` | `record(action, userId, eventId, details)` for user actions; `recordSystemAction(action: AuditAction, details: String)` for actions with no user (the month-end reports). So `AuditLogEntry` → `User` is `0..1` (UC-08 2.a, 3.a) (#9, #21) |
+| `AuditAction` | enum | `common.entity` | Adds `ReportGenerationFailed`: written when one monthly report fails; the other report is still generated (UC-08 2.a, 3.a) (#9, #21) |
 | `ServerLauncher` / `ClientLauncher` | — | `server.control` / `client.control` | Skeleton entry points of the two JARs (#7). **TO DECIDE (#12, #14, #18):** the Class Diagram has `ServerApp` / `ClientApp` — rename the launchers or add them to the diagram, so code and diagram use the same names. |
 
 ## Enums and fixed values
