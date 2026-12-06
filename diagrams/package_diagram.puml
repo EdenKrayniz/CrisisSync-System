@@ -25,10 +25,12 @@ ClientBoundary ..> ClientControl : <<import>>
 ClientControl ..> ClientBoundary : <<import>>
 ClientControl ..> CommonProtocol : <<import>>
 ClientControl ..> CommonEntity : <<import>>
+ClientBoundary ..> CommonEntity : <<import>>
 
 ' Server dependencies
 ServerBoundary ..> ServerControl : <<import>>
 ServerControl ..> ServerBoundary : <<import>>
+ServerBoundary ..> CommonEntity : <<import>>
 ServerControl ..> ServerDAO : <<import>>
 ServerControl ..> CommonProtocol : <<import>>
 ServerControl ..> CommonEntity : <<import>>
@@ -44,7 +46,6 @@ ServerBoundary ..> JavaFX : <<access>>
 ServerControl ..> JavaFX : <<access>>
 ClientControl ..> OCSFPlus : <<access>>
 ServerControl ..> OCSFPlus : <<access>>
-ClientControl ..> OCSF : <<access>>
 ServerControl ..> OCSF : <<access>>
 OCSFPlus ..> OCSF : <<import>>
 ServerDAO ..> JDBC : <<access>>
