@@ -149,8 +149,8 @@ and create the initial activity and package diagrams.
 | Issue | Task | Owner | Estimated Hours | Status |
 |---|---|---|---:|---|
 | #3 | Package Diagram | Moshe | 3 | Carried over |
-| #4 | Resource Reservation Activity Diagram | Eden | 4 | Carried over |
-| #5 | SLA Activity Diagram | Eden | 4 | Carried over |
+| #4 | Resource Reservation Activity Diagram | Eden & Joe | 4 | Carried over |
+| #5 | SLA Activity Diagram | Eden & Joe | 4 | Carried over |
 
 **Sprint Review:**
 
@@ -166,10 +166,10 @@ ECB Class Diagram, Strategy pattern and sequence diagrams.
 |---|---|---|---:|---|
 | #2 | Git repository configuration | Eden | 1 | Done |
 | #3 | Package Diagram | Moshe | 3 | Carried over |
-| #4 | Resource Reservation Activity Diagram | Eden | 4 | Done |
-| #5 | SLA Activity Diagram | Eden | 4 | Carried over |
-| #9 | ECB Class Diagram | Joe | 8 | Carried over |
-| #10 | Strategy Design Pattern | Joe | 3 | Carried over |
+| #4 | Resource Reservation Activity Diagram | Eden & Joe | 4 | Done |
+| #5 | SLA Activity Diagram | Eden & Joe | 4 | Carried over |
+| #9 | ECB Class Diagram | Eden & Joe | 8 | Carried over |
+| #10 | Strategy Design Pattern | Eden & Joe | 3 | Carried over |
 | #20 | Resource Reservation Sequence Diagram | Eden | 4 | Carried over |
 | #21 | SLA Sequence Diagram | Joe | 4 | Carried over |
 
@@ -191,19 +191,19 @@ and optimistic locking.
 |---|---|---|---:|---|
 | #1 | Team roles and responsibilities | Moshe | 1 | In Progress |
 | #3 | Package Diagram | Moshe | 3 | Done |
-| #5 | SLA Activity Diagram | Eden | 4 | Done |
+| #5 | SLA Activity Diagram | Eden & Joe | 4 | Done |
 | #6 | MySQL database and Equipment table | Moshe | 2 | Done |
 | #7 | IntelliJ project skeleton | Dvir | 3 | Done |
 | #8 | Equipment entity and message protocol | Dvir | 2 | Done |
-| #9 | ECB Class Diagram | Joe | 8 | In Progress |
-| #10 | Strategy Design Pattern | Joe | 3 | In Progress |
+| #9 | ECB Class Diagram | Eden & Joe | 8 | In Progress |
+| #10 | Strategy Design Pattern | Eden & Joe | 3 | Done |
 | #11 | EquipmentDAO and optimistic locking | Dvir | 4 | In Progress |
 | #12 | OCSF server and broadcast | Dvir | 5 | Planned |
 | #13 | Server Monitor UI | Dvir | 3 | Planned |
 | #14 | OCSF client and login screen | Moshe | 4 | Planned |
 | #15 | Client equipment management screen | Moshe | 5 | Planned |
 | #16 | Client-server integration testing | Joe | 3 | Planned |
-| #23 | Sprint Backlog documentation | Moshe | 3 | In Progress |
+| #23 | Sprint Backlog documentation | Moshe | 3 | Done |
 
 **Sprint Review:**
 
