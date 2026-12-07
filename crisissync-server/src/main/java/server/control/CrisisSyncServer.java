@@ -11,6 +11,11 @@ import java.util.List;
 
 public class CrisisSyncServer extends EnhancedServer {
     private final ResourceController controller;
+    private ServerActivityListener listener;            // empty until a screen connects
+
+    public void setListener(ServerActivityListener listener) {
+        this.listener = listener;
+    }
 
     public CrisisSyncServer(int port, ResourceController controller) {
         super(port);
@@ -68,15 +73,24 @@ public class CrisisSyncServer extends EnhancedServer {
         client.setInfo("ip", ip);
         client.setInfo("host", host);
         log("Client connected: " + clientId + " from " + ip + " (" + host + ")");
+        if(listener != null) {
+            listener.showClientConnected(clientId, ip, host);
+        }
     }
 
     @Override
     protected void onClientDisconnected(String clientId, ConnectionToClient client, String reason) {
         log("Client disconnected: " + clientId + " from " + client.getInfo("ip") +
                 " (" + client.getInfo("host") + ") reason: " + reason);
+        if(listener != null) {
+            listener.showClientDisconnected(clientId);
+        }
     }
 
     private void log(String line) {
         System.out.println(line);
+        if (listener != null) {
+            listener.appendLog(line);
+        }
     }
 }
