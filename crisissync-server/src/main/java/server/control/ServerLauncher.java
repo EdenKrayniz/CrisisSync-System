@@ -12,11 +12,14 @@ public final class ServerLauncher {
     private ServerLauncher(){
     }
 
-    public static void main(String[] args) throws IOException {
-        int port = args.length > 0 ? Integer.parseInt(args[0]) : DEFAULT_PORT;
+    public static CrisisSyncServer createServer(int port) {
         EquipmentDAO dao = new EquipmentDAO(new DatabaseConnector());
         ResourceController controller = new ResourceController(dao);
-        CrisisSyncServer server = new CrisisSyncServer(port, controller);
-        server.listen();
+        return new CrisisSyncServer(port, controller);
+    }
+
+    public static void main(String[] args) throws IOException {
+        int port = args.length > 0 ? Integer.parseInt(args[0]) : DEFAULT_PORT;
+        createServer(port).listen();
     }
 }
