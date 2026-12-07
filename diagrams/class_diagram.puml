@@ -9,7 +9,9 @@ title CrisisSync - Class Diagram (ECB)
 ' Part 4: design pattern (Strategy) and its Note.
 ' The only arrow in the diagram is generalization (--|>).
 ' Enums, dates and Location are value types: they stay attributes, not lines.
-' Boundary classes are linked only to control classes, never to entities or the DAO layer.
+' Boundary classes are linked only to control classes (and screens to ClientApp / ServerApp), never to entities or the DAO layer.
+' Dependencies between the layers go one way: boundary -> control. A control class never opens or calls a screen:
+' it returns its result (CompletableFuture) and the screen shows it; server pushes reach the screens through listeners.
 
 ' ===================== Users =====================
 
@@ -454,6 +456,7 @@ class UserController <<control>> {
 class ResourceController <<control>> {
   + getAllEquipment() : List<Equipment>
   + updateEquipment(equipmentId : int, newStatus : EquipmentStatus, stationId : int, expectedVersion : int) : boolean
+  + getEquipment(equipmentId : int) : Equipment
   + updateCrewAvailability(crewId : int, reason : UnavailabilityReason)
   + startShift(crewId : int, available : boolean)
   + reportFault(equipmentId : int, reporterId : int)
@@ -720,19 +723,20 @@ CrisisSyncClient "1" -- "0..*" MessageEnvelope : sends and receives
 CrisisSyncServer "1" -- "0..*" MessageEnvelope : receives and sends
 
 ' ---------- javafx ----------
-' Application starts the program and switches screens; it displays nothing itself, so it is a control class.
+' ClientApp and ServerApp are the JavaFX Application classes: they open the windows, so they are boundary classes
+' (client.boundary, server.boundary). A screen switches screens by calling ClientApp, so no control class depends on a screen.
 
-abstract class Application <<control>> {
+abstract class Application <<boundary>> {
   {abstract} + start(primaryStage : Stage)
 }
 
-class ClientApp <<control>> {
+class ClientApp <<boundary>> {
   + start(primaryStage : Stage)
   + showMainScreen(role : UserRole)
   + showEventStatus(eventId : int)
 }
 
-class ServerApp <<control>> {
+class ServerApp <<boundary>> {
   + start(primaryStage : Stage)
 }
 
@@ -749,8 +753,6 @@ ClientApp "1" -- "1" EventStatusScreen : opens
 ClientApp "1" -- "1" FieldCommanderScreen : opens
 ClientApp "1" -- "1" CrewMemberScreen : opens
 ClientApp "1" -- "1" EquipmentScreen : opens
-ClientUserController "1" -- "1" ClientApp : switches screens through
-ClientEventController "1" -- "1" ClientApp : switches screens through
 
 ServerApp "1" -- "1" ServerMonitorScreen : opens
 ServerApp "1" -- "1" CrisisSyncServer : starts
