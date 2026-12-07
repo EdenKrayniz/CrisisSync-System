@@ -1,5 +1,8 @@
 CREATE DATABASE IF NOT EXISTS crisissync_proto;
 USE crisissync_proto;
+-- Drop first so the script can be run again and always resets to the same starting data.
+DROP TABLE IF EXISTS Equipment;
+
 CREATE TABLE Equipment (
     equipment_id       INT PRIMARY KEY,
     equipment_type     VARCHAR(50) NOT NULL,
