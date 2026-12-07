@@ -1,6 +1,5 @@
 package server.control;
 
-import ocsf.server.AbstractServer;
 import server.dao.DatabaseConnector;
 import server.dao.EquipmentDAO;
 
@@ -10,7 +9,7 @@ public final class ServerLauncher {
 
     static final int DEFAULT_PORT = 5555;
 
-    private ServerLauncher() throws IOException {
+    private ServerLauncher(){
     }
 
     public static void main(String[] args) throws IOException {

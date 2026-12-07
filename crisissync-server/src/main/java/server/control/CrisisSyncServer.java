@@ -58,7 +58,7 @@ public class CrisisSyncServer extends EnhancedServer {
     @Override
     protected void serverStarted() {
         super.serverStarted();
-        System.out.println("CrisisSync server listening on port " + getPort());
+        log("CrisisSync server listening on port " + getPort());
     }
 
     @Override
@@ -67,12 +67,12 @@ public class CrisisSyncServer extends EnhancedServer {
         String host = client.getInetAddress().getHostName();
         client.setInfo("ip", ip);
         client.setInfo("host", host);
-        System.out.println("Client connected: " + clientId + " from " + ip + " (" + host + ")");
+        log("Client connected: " + clientId + " from " + ip + " (" + host + ")");
     }
 
     @Override
     protected void onClientDisconnected(String clientId, ConnectionToClient client, String reason) {
-        System.out.println("Client disconnected: " + clientId + " from " + client.getInfo("ip") +
+        log("Client disconnected: " + clientId + " from " + client.getInfo("ip") +
                 " (" + client.getInfo("host") + ") reason: " + reason);
     }
 
