@@ -22,14 +22,12 @@ package "jdbc" as JDBC {}
 
 ' Client dependencies
 ClientBoundary ..> ClientControl : <<import>>
-ClientControl ..> ClientBoundary : <<import>>
 ClientControl ..> CommonProtocol : <<import>>
 ClientControl ..> CommonEntity : <<import>>
 ClientBoundary ..> CommonEntity : <<import>>
 
 ' Server dependencies
 ServerBoundary ..> ServerControl : <<import>>
-ServerControl ..> ServerBoundary : <<import>>
 ServerBoundary ..> CommonEntity : <<import>>
 ServerControl ..> ServerDAO : <<import>>
 ServerControl ..> CommonProtocol : <<import>>
@@ -41,9 +39,7 @@ CommonProtocol ..> CommonEntity : <<import>>
 
 ' Infrastructure dependencies
 ClientBoundary ..> JavaFX : <<access>>
-ClientControl ..> JavaFX : <<access>>
 ServerBoundary ..> JavaFX : <<access>>
-ServerControl ..> JavaFX : <<access>>
 ClientControl ..> OCSFPlus : <<access>>
 ServerControl ..> OCSFPlus : <<access>>
 ServerControl ..> OCSF : <<access>>

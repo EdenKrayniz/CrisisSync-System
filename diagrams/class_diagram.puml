@@ -9,7 +9,9 @@ title CrisisSync - Class Diagram (ECB)
 ' Part 4: design pattern (Strategy) and its Note.
 ' The only arrow in the diagram is generalization (--|>).
 ' Enums, dates and Location are value types: they stay attributes, not lines.
-' Boundary classes are linked only to control classes, never to entities or the DAO layer.
+' Boundary classes are linked only to control classes (and screens to ClientApp / ServerApp), never to entities or the DAO layer.
+' Dependencies between the layers go one way: boundary -> control. A control class never opens or calls a screen:
+' it returns its result (CompletableFuture) and the screen shows it; server pushes reach the screens through listeners.
 
 ' ===================== Users =====================
 
@@ -105,6 +107,7 @@ class Task <<entity>> {
 
 class ResourcePackage <<entity>> {
   + hasExactlyOneFieldCommander() : boolean
+  + findMissingItems(selected : List<Resource>) : List<String>
 }
 
 class CrewRequirement <<entity>> {
@@ -241,6 +244,7 @@ enum AuditAction {
   EventCancelled
   EventClosed
   SettlementProcessed
+  ResourcesReserved
   TaskStateChanged
   ResourceUpdated
   ReportGenerationFailed
@@ -327,12 +331,16 @@ class DispatcherScreen <<boundary>> {
 
 class EventStatusScreen <<boundary>> {
   + onReservePackage()
+  + onConfirmReservation()
   + onAutoAllocate()
   + onCancelTask()
   + onReportCompletion()
   + onReplaceEquipment()
   + showEventStatus(event : EmergencyEvent, tasks : List<Task>)
   + showConflict(message : String)
+  + showReservationOptions(requiredPackage : ResourcePackage, availableResources : List<Resource>)
+  + showMissingItems(items : List<String>)
+  + showConfirmation(message : String)
 }
 
 class FieldCommanderScreen <<boundary>> {
@@ -410,13 +418,15 @@ class ClientEventController <<control>> {
 class ClientTaskController <<control>> {
   + addTask(eventId : int, name : String, estimatedDuration : Duration, prerequisiteIds : List<Integer>, requiredPackage : ResourcePackage)
   + changeDependencies(taskId : int, prerequisiteIds : List<Integer>)
-  + cancelTask(taskId : int)
-  + reportCompletion(taskId : int)
+  + cancelTask(taskId : int) : CompletableFuture<List<String>>
+  + reportCompletion(taskId : int) : CompletableFuture<List<String>>
   + loadAssignedTasks()
 }
 
 class ClientReservationController <<control>> {
-  + reservePackage(taskId : int, resourceIds : List<Integer>)
+  + loadReservationOptions(taskId : int) : CompletableFuture<List<Resource>>
+  + checkSelection(taskId : int, resourceIds : List<Integer>) : List<String>
+  + reservePackage(taskId : int, resourceIds : List<Integer>) : CompletableFuture<List<String>>
   + autoAllocate(taskId : int, criterion : String)
   + replaceEquipment(taskId : int, faultyEquipmentId : int, replacementEquipmentId : int)
 }
@@ -446,10 +456,12 @@ class UserController <<control>> {
 class ResourceController <<control>> {
   + getAllEquipment() : List<Equipment>
   + updateEquipment(equipmentId : int, newStatus : EquipmentStatus, stationId : int, expectedVersion : int) : boolean
+  + getEquipment(equipmentId : int) : Equipment
   + updateCrewAvailability(crewId : int, reason : UnavailabilityReason)
   + startShift(crewId : int, available : boolean)
   + reportFault(equipmentId : int, reporterId : int)
   + getAvailableResources() : List<Resource>
+  + getResources(resourceIds : List<Integer>) : List<Resource>
 }
 
 class EventController <<control>> {
@@ -469,11 +481,14 @@ class TaskController <<control>> {
   + countTasksToCancel(taskId : int) : int
   + cancelTask(taskId : int)
   + getAssignedTasks(crewId : int) : List<Task>
+  + getTask(taskId : int) : Task
 }
 
 class ReservationController <<control>> {
   {static} - MAX_ALTERNATIVES : int = 2
-  + reservePackage(taskId : int, resourceIds : List<Integer>) : boolean
+  + getReservationOptions(taskId : int) : List<Resource>
+  + validateSelection(taskId : int, resourceIds : List<Integer>) : List<String>
+  + reservePackage(taskId : int, resourceIds : List<Integer>) : List<String>
   + autoAllocate(taskId : int, criterion : String) : boolean
   + registerStrategy(criterion : String, strategy : AllocationStrategy)
   + releaseResources(taskId : int)
@@ -560,6 +575,8 @@ ResourceController "1" -- "0..*" Resource : manages
 EventController "1" -- "0..*" EmergencyEvent : manages
 TaskController "1" -- "0..*" Task : manages
 ReservationController "1" -- "0..*" Reservation : manages
+ReservationController "1" -- "0..*" ResourcePackage : validates selections against
+ClientReservationController "1" -- "0..*" ResourcePackage : checks selections against
 ReportController "1" -- "0..*" Report : generates
 AuditLogController "1" -- "0..*" AuditLogEntry : records
 
@@ -682,6 +699,7 @@ enum MessageType {
   CANCEL_TASK
   REPORT_COMPLETION
   GET_ASSIGNED_TASKS
+  GET_RESERVATION_OPTIONS
   RESERVE_PACKAGE
   AUTO_ALLOCATE
   REPLACE_EQUIPMENT
@@ -705,19 +723,20 @@ CrisisSyncClient "1" -- "0..*" MessageEnvelope : sends and receives
 CrisisSyncServer "1" -- "0..*" MessageEnvelope : receives and sends
 
 ' ---------- javafx ----------
-' Application starts the program and switches screens; it displays nothing itself, so it is a control class.
+' ClientApp and ServerApp are the JavaFX Application classes: they open the windows, so they are boundary classes
+' (client.boundary, server.boundary). A screen switches screens by calling ClientApp, so no control class depends on a screen.
 
-abstract class Application <<control>> {
+abstract class Application <<boundary>> {
   {abstract} + start(primaryStage : Stage)
 }
 
-class ClientApp <<control>> {
+class ClientApp <<boundary>> {
   + start(primaryStage : Stage)
   + showMainScreen(role : UserRole)
   + showEventStatus(eventId : int)
 }
 
-class ServerApp <<control>> {
+class ServerApp <<boundary>> {
   + start(primaryStage : Stage)
 }
 
@@ -734,8 +753,6 @@ ClientApp "1" -- "1" EventStatusScreen : opens
 ClientApp "1" -- "1" FieldCommanderScreen : opens
 ClientApp "1" -- "1" CrewMemberScreen : opens
 ClientApp "1" -- "1" EquipmentScreen : opens
-ClientUserController "1" -- "1" ClientApp : switches screens through
-ClientEventController "1" -- "1" ClientApp : switches screens through
 
 ServerApp "1" -- "1" ServerMonitorScreen : opens
 ServerApp "1" -- "1" CrisisSyncServer : starts
@@ -776,6 +793,7 @@ class EventDAO <<control>> {
 
 class TaskDAO <<control>> {
   + insert(task : Task) : int
+  + findById(taskId : int) : Task
   + updateState(taskId : int, state : TaskState)
   + saveDependencies(taskId : int, prerequisiteIds : List<Integer>)
   + findByEvent(eventId : int) : List<Task>
@@ -783,7 +801,7 @@ class TaskDAO <<control>> {
 }
 
 class ReservationDAO <<control>> {
-  + reserveAllOrNothing(taskId : int, resourceIds : List<Integer>) : boolean
+  + reserveAllOrNothing(taskId : int, commanderId : int, resourceIds : List<Integer>) : List<String>
   + releaseByTask(taskId : int)
   + findInMonth(month : YearMonth) : List<Reservation>
   + replaceEquipmentAtomically(taskId : int, faultyEquipmentId : int, replacementEquipmentId : int) : boolean
@@ -835,6 +853,7 @@ ResourceController "1" -- "1" CrewMemberDAO : stores crew members through
 EventController "1" -- "1" EventDAO : stores events through
 TaskController "1" -- "1" TaskDAO : stores tasks through
 ReservationController "1" -- "1" ReservationDAO : stores reservations through
+ReservationDAO "1" -- "0..*" Reservation : creates and stores
 ReportController "1" -- "1" ReportDAO : stores reports through
 ReportController "1" -- "1" EventDAO : reads events through
 ReportController "1" -- "1" ReservationDAO : reads reservations through
