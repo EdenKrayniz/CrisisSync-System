@@ -1,0 +1,300 @@
+@startuml
+' CrisisSync - Sequence Diagram 1: Reserve Resource Package (#20)
+' Source: UC-16 Reserve Resource Package (main flow, 3.a, 3.b, 4.a, 4.b), UC-29 Handle Reservation Failure,
+'         UC-19 Cancel Task, UC-24 Report Task Completion, activity_reserve.puml, REQUIREMENTS.md (NFR-03).
+' Assignment 2 asks for four scenarios in alt blocks:
+'   (a) a successful reservation pushed to all clients (sendToAllClients),
+'   (b) the race condition: two clients reserve the same resource, one wins the lock, the other gets CONFLICT
+'       and its transaction is rolled back,
+'   (c) cancelling the task, (d) reporting completion and releasing the resources.
+' Notation:
+'  - Every call arrow is an operation of the receiving class in class_diagram.puml.
+'  - Client <-> server arrows are asynchronous (->>): a MessageType inside a MessageEnvelope (braude-ocsf-plus).
+'  - One direction only on the client: the screen calls its controller and gets the result back
+'    (CompletableFuture); the controller never calls the screen. Pushes reach a screen through the
+'    listener it registered (CrisisSyncClient.onPush, Observer).
+'  - Arrows to MySQL show the SQL statements that the DAOs run through JDBC.
+
+title Reserve Resource Package (UC-16): success, race condition, cancellation and completion
+
+actor Dispatcher
+actor "Field Commander" as FC
+box "Client" #F1EFE8
+  boundary ":EventStatusScreen" as Screen
+  control ":ClientReservationController" as CRC
+  control ":ClientTaskController" as CTC
+  control ":CrisisSyncClient" as Client
+  entity "required :ResourcePackage" as CPkg
+end box
+box "Server" #E6F1FB
+  control ":CrisisSyncServer" as Server
+  control ":ReservationController" as RC
+  control ":TaskController" as TC
+  control ":ResourceController" as ResC
+  control ":ReservationDAO" as DAO
+  control ":TaskDAO" as TDAO
+  control ":AuditLogController" as Audit
+  entity "required :ResourcePackage" as SPkg
+  entity "r :Reservation" as Res
+end box
+database "MySQL" as DB
+collections "other stations :CrisisSyncClient" as Others
+
+== UC-16 steps 1-2: show the required package and the available resources ==
+
+Dispatcher -> Screen : onReservePackage()
+activate Screen
+Screen -> CRC : loadReservationOptions(taskId)
+activate CRC
+CRC -> Client : sendRequest(GET_RESERVATION_OPTIONS, taskId)
+activate Client
+Client ->> Server : GET_RESERVATION_OPTIONS (taskId)
+activate Server
+Server -> RC : getReservationOptions(taskId)
+activate RC
+RC -> TC : getTask(taskId)
+activate TC
+TC -> TDAO : findById(taskId)
+activate TDAO
+TDAO --> TC : task
+deactivate TDAO
+TC --> RC : task (with its ResourcePackage)
+deactivate TC
+RC -> ResC : getAvailableResources()
+activate ResC
+ResC --> RC : availableResources
+deactivate ResC
+note right of RC : Keeps only the available resources whose\ntype or role matches an item of the package.
+RC --> Server : options
+deactivate RC
+Server ->> Client : OK + options
+deactivate Server
+Client --> CRC : response
+deactivate Client
+CRC --> Screen : options
+deactivate CRC
+Screen -> Screen : showReservationOptions(requiredPackage, options)
+deactivate Screen
+
+== UC-16 step 3: automatic allocation or manual selection ==
+
+alt Dispatcher requests automatic allocation (3.a)
+  Dispatcher -> Screen : onAutoAllocate()
+  ref over Screen, DB
+    Auto-Allocate Resources (UC-17): the chosen AllocationStrategy picks the resources,
+    then the same validateSelection and reserveAllOrNothing run as below (steps 4-5).
+  end ref
+else Dispatcher selects one resource per item and confirms
+  Dispatcher -> Screen : onConfirmReservation()
+  activate Screen
+  Screen -> CRC : checkSelection(taskId, resourceIds)
+  activate CRC
+  CRC -> CPkg : findMissingItems(selected)
+  activate CPkg
+  note right of CPkg : "selected" = the Resource objects\nreceived in step 2 for these ids.
+  CPkg --> CRC : missingItems
+  deactivate CPkg
+  CRC --> Screen : missingItems
+  deactivate CRC
+
+  alt missingItems is not empty (3.b)
+    Screen -> Screen : showMissingItems(missingItems)
+    note right of Screen : Nothing is sent to the server.\nThe Dispatcher fixes the selection.
+  else selection is complete
+    Screen -> CRC : reservePackage(taskId, resourceIds)
+    activate CRC
+    CRC -> Client : sendRequest(RESERVE_PACKAGE, request)
+    activate Client
+    Client ->> Server : RESERVE_PACKAGE (taskId, resourceIds)
+    activate Server
+
+    group Server re-checks type and quantity (never trust the client)
+      Server -> RC : validateSelection(taskId, resourceIds)
+      activate RC
+      RC -> TC : getTask(taskId)
+      activate TC
+      TC --> RC : task
+      deactivate TC
+      RC -> ResC : getResources(resourceIds)
+      activate ResC
+      ResC --> RC : selected (by id, whatever their status)
+      deactivate ResC
+      RC -> SPkg : findMissingItems(selected)
+      activate SPkg
+      SPkg --> RC : missingItems
+      deactivate SPkg
+      RC --> Server : missingItems
+      deactivate RC
+    end
+    note right of RC
+      Availability is NOT checked here: a read outside the
+      transaction could be stale. Only the DAO decides it,
+      so a race is reported as CONFLICT, not BAD_REQUEST.
+    end note
+
+    alt missingItems is not empty (the client was bypassed)
+      Server ->> Client : BAD_REQUEST + missingItems
+      Client --> CRC : response
+      CRC --> Screen : missingItems
+      Screen -> Screen : showMissingItems(missingItems)
+    else selection is valid
+      Server -> RC : reservePackage(taskId, resourceIds)
+      activate RC
+      RC -> DAO : reserveAllOrNothing(taskId, commanderId, resourceIds)
+      activate DAO
+
+      group One transaction, fixed lock order: task -> crew members -> equipment (ascending resource id)
+        DAO -> DB : BEGIN
+        DAO -> DB : UPDATE Task SET state = 'Active', commander_id = ?, activated_at = NOW()\nWHERE task_id = ? AND state = 'Ready'
+        DB --> DAO : rows updated (0 = task is no longer Ready)
+        loop for each selected resource, in the fixed order
+          DAO -> DB : UPDATE Resource SET status = 'Reserved', version = version + 1\nWHERE resource_id = ? AND status = 'Available'
+          DB --> DAO : rows updated (0 = resource is no longer available)
+        end
+        note right of DAO
+          Every 0-row update is added to "failures";
+          all rows are checked, so every problem is
+          reported at once. Each UPDATE locks its row
+          until COMMIT or ROLLBACK, and the fixed order
+          prevents deadlock (tested on MySQL).
+        end note
+      end
+
+      alt (a) failures is empty: this Dispatcher locked every row (steps 4-5)
+        loop for each reserved resource
+          create Res
+          DAO --> Res : <<create>>
+          DAO -> DB : INSERT Reservation (task_id, resource_id, reserved_at)
+        end
+        DAO -> DB : INSERT AuditLogEntry (ResourcesReserved, ...)
+        DAO -> DB : COMMIT
+        DAO --> RC : [] (empty list = success)
+        RC --> Server : []
+        Server ->> Client : OK + updated task
+        Server ->> Others : EVENT_UPDATED, EQUIPMENT_UPDATED, CREW_UPDATED\n(sendToAllClients)
+        Client --> CRC : response
+        CRC --> Screen : [] (success)
+        Screen -> Screen : showConfirmation(message)
+      else (b) race condition: another client reserved resource 102 a moment earlier (4.a, UC-29) or the task is no longer Ready (4.b)
+        Others ->> Server : RESERVE_PACKAGE (another task, includes resource 102)
+        note over Server, DB
+          The other request runs on another server thread at the same moment.
+          Its transaction updates resource 102 first, so our UPDATE on 102 waits
+          for that row lock. When the other transaction commits, our UPDATE
+          reads 'Reserved' and updates 0 rows: one client wins, the other loses.
+        end note
+        DAO -> DB : ROLLBACK
+        note right of DB : No resource is reserved, no Reservation\nrow exists, and this attempt\nleaves the task unchanged.
+        DAO --> RC : failures (e.g. "Resource 102 is no longer available")
+        RC --> Server : failures
+        Server ->> Client : CONFLICT + failures
+        Client --> CRC : response
+        CRC --> Screen : failures
+        Screen -> Screen : showConflict(message)
+        Screen -> CRC : loadReservationOptions(taskId)
+        note right of Screen : Reloads the current availability\n(steps 1-2 again).
+      end
+      deactivate DAO
+      deactivate RC
+    end
+    deactivate Server
+    deactivate Client
+    deactivate CRC
+  end
+  deactivate Screen
+end
+
+== Later, while the task is Active ==
+
+alt (c) the Dispatcher cancels the task (UC-19)
+  Dispatcher -> Screen : onCancelTask()
+  activate Screen
+  ref over Screen, DB
+    UC-19 steps 2-5 and UC-31: the task must be non-final; the Dispatcher
+    confirms, including the dependent tasks counted by countTasksToCancel(taskId).
+  end ref
+  Screen -> CTC : cancelTask(taskId)
+  activate CTC
+  CTC -> Client : sendRequest(CANCEL_TASK, taskId)
+  activate Client
+  Client ->> Server : CANCEL_TASK (taskId)
+  activate Server
+  Server -> TC : cancelTask(taskId)
+  activate TC
+  group One transaction, same lock order: tasks first, then resources (UC-19 steps 6-7)
+    TC -> TDAO : updateState(taskId, Cancelled)
+    activate TDAO
+    TDAO -> DB : UPDATE Task SET state = 'Cancelled'\nWHERE task_id = ? AND state IN ('Blocked', 'Ready', 'Active')
+    deactivate TDAO
+    note right of TDAO : The same for every non-final\ndependent task (UC-19 step 3).
+    TC -> RC : releaseResources(taskId)
+    activate RC
+    RC -> DAO : releaseByTask(taskId)
+    activate DAO
+    DAO -> DB : UPDATE Resource SET status = 'Available', version = version + 1\n(the resources reserved for the task)
+    DAO -> DB : UPDATE Reservation SET released_at = NOW() WHERE task_id = ?
+    deactivate DAO
+    deactivate RC
+    TC -> Audit : record(TaskStateChanged, userId, eventId, details)
+  end
+  note right of TC : Both DAOs share one JDBC Connection,\nso all of this commits or rolls back together.
+  TC --> Server : done
+  deactivate TC
+  Server ->> Client : OK
+  Server ->> Others : EVENT_UPDATED, EQUIPMENT_UPDATED, CREW_UPDATED\n(sendToAllClients)
+  deactivate Server
+  Client --> CTC : response
+  deactivate Client
+  CTC --> Screen : [] (success)
+  deactivate CTC
+  Screen -> Screen : showConfirmation(message)
+  deactivate Screen
+else (d) the Field Commander reports that the task is completed (UC-24)
+  FC -> Screen : onReportCompletion()
+  activate Screen
+  Screen -> CTC : reportCompletion(taskId)
+  activate CTC
+  CTC -> Client : sendRequest(REPORT_COMPLETION, taskId)
+  activate Client
+  Client ->> Server : REPORT_COMPLETION (taskId)
+  activate Server
+  Server -> TC : completeTask(taskId, commanderId)
+  activate TC
+  group One transaction (UC-24 steps 5-7)
+    TC -> TDAO : updateState(taskId, Completed)
+    activate TDAO
+    TDAO -> DB : UPDATE Task SET state = 'Completed', completed_at = NOW()\nWHERE task_id = ? AND state = 'Active' AND commander_id = ?
+    DB --> TDAO : rows updated (0 = not Active or not the commander)
+    deactivate TDAO
+    TC -> RC : releaseResources(taskId)
+    activate RC
+    RC -> DAO : releaseByTask(taskId)
+    activate DAO
+    DAO -> DB : UPDATE Resource SET status = 'Available', version = version + 1\n(all resources of the task, including the Field Commander)
+    DAO -> DB : UPDATE Reservation SET released_at = NOW() WHERE task_id = ?
+    deactivate DAO
+    deactivate RC
+    TC -> TC : promoteDependentTasks(taskId)
+    TC -> Audit : record(TaskStateChanged, userId, eventId, details)
+  end
+  note right of TC : If the task was cancelled a moment earlier, the first UPDATE\nchanges 0 rows: ROLLBACK and CONFLICT (UC-24 4.b).\nA database error rolls back steps 5-7 (UC-24 5.a).
+  TC --> Server : done
+  deactivate TC
+  Server ->> Client : OK
+  Server ->> Others : EVENT_UPDATED, EQUIPMENT_UPDATED, CREW_UPDATED\n(sendToAllClients)
+  deactivate Server
+  Client --> CTC : response
+  deactivate Client
+  CTC --> Screen : [] (success)
+  deactivate CTC
+  Screen -> Screen : showConfirmation(message)
+  deactivate Screen
+end
+
+note across
+  Errors: a lock wait timeout (1205) or a deadlock (1213) is caught, the DAO calls rollback() in a finally block,
+  and the server answers CONFLICT. A lost OK is safe to retry: if the task is already Active with exactly
+  these resources, reserveAllOrNothing returns [] instead of a conflict.
+end note
+
+@enduml

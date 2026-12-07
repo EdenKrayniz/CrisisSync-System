@@ -619,7 +619,7 @@ Terms used consistently:
 - The reservation is recorded in the audit log and pushed to all relevant stations.
 
 **Failure Postconditions**
-- The task remains Ready.
+- The task is unchanged by the failed attempt (it remains Ready, unless another Dispatcher already activated it).
 - No resources are reserved by the failed attempt.
 - The Dispatcher receives a failure notification.
 - The Dispatcher's screen is refreshed to the current state.
@@ -628,9 +628,8 @@ Terms used consistently:
 1. The Dispatcher selects a task in the Ready state on the event's real-time status screen and requests to reserve its resource package.
 2. The system displays the required resource package of the task and, for each item, the resources that are currently available.
 3. The Dispatcher selects one available resource for each item in the package, including exactly one Field Commander, and confirms the reservation.
-4. The system locks the selected resource records, verifies that all of them are available, and updates their status to "Reserved" in a single transaction.
-5. The system changes the task state to Active and records the reservation in the audit log.
-6. The system pushes the updated task and resource statuses to all relevant stations and displays a confirmation to the Dispatcher.
+4. In a single transaction, the system changes the task to Active only if it is still Ready, locks the selected resource records in a fixed order and updates each of them to "Reserved" only if it is still available, and records the reservation in the audit log.
+5. The system pushes the updated task and resource statuses to all relevant stations and displays a confirmation to the Dispatcher.
 
 **Extensions**
 
@@ -647,6 +646,12 @@ Terms used consistently:
 1. The Handle Reservation Failure use case is performed.
 2. The use case ends in failure.
 
+4.b The task is no longer in the Ready state (for example, another Dispatcher reserved a package for it, or it was cancelled while the Dispatcher was selecting).
+1. The system rolls back the transaction, so no resource is reserved.
+2. The system notifies the Dispatcher that the task is no longer Ready.
+3. The system refreshes the Dispatcher's screen to the current state.
+4. The use case ends in failure.
+
 ---
 
 ## UC-17 Auto-Allocate Resources
@@ -660,8 +665,8 @@ Terms used consistently:
 
 **Success Postconditions**
 - An available resource was selected for each item of the package according to the chosen criterion.
-- The whole package is reserved in a single transaction.
-- Control returned to Reserve Resource Package, which changes the task to Active.
+- The whole package is reserved and the task is changed to Active in a single transaction.
+- Control returned to Reserve Resource Package.
 
 **Failure Postconditions**
 - No resource is reserved.
@@ -671,7 +676,7 @@ Terms used consistently:
 **Main flow**
 1. The Dispatcher selects an allocation criterion (for example, the available resources nearest to the event location).
 2. The system finds, for each item in the package, the best available resource according to the criterion.
-3. The system locks the selected resource records, verifies that all of them are available, and reserves them in a single transaction.
+3. In a single transaction, the system changes the task to Active only if it is still Ready, locks the selected resource records in a fixed order, verifies that all of them are available, and reserves them.
 4. The system displays the allocated resources to the Dispatcher and returns control to Reserve Resource Package, which continues from step 5.
 
 **Extensions**
