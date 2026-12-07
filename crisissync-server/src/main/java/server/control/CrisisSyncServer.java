@@ -1,0 +1,51 @@
+package server.control;
+
+import common.entity.Equipment;
+import common.protocol.MessageType;
+import common.protocol.UpdateEquipmentRequest;
+import il.ac.braude.ocsfplus.protocol.MessageEnvelope;
+import il.ac.braude.ocsfplus.server.EnhancedServer;
+import ocsf.server.ConnectionToClient;
+
+import java.util.List;
+
+public class CrisisSyncServer extends EnhancedServer {
+    private final ResourceController controller;
+
+    public CrisisSyncServer(int port, ResourceController controller) {
+        super(port);
+        this.controller = controller;
+        registerHandlers();
+    }
+
+    private void registerHandlers() {
+        registerHandler(MessageType.GET_ALL_EQUIPMENT, this::handleGetAll);
+        registerHandler(MessageType.UPDATE_EQUIPMENT, this::handleUpdate);
+    }
+
+    private MessageEnvelope handleGetAll(MessageEnvelope request, ConnectionToClient client) throws Exception {
+        // line 1: ask the controller for all the equipment
+        List<Equipment> items = controller.getAllEquipment();
+        // line 2: return an OK reply with the list
+        return MessageEnvelope.ok(request, MessageEnvelope.serializableList(items));
+    }
+
+    private MessageEnvelope handleUpdate(MessageEnvelope request, ConnectionToClient client) throws Exception {
+        // open the envelope
+        UpdateEquipmentRequest req = request.payloadAs(UpdateEquipmentRequest.class);
+        // try to update in the DB, through the controller
+        boolean updated = controller.updateEquipment(req.equipmentId(), req.newStatus(),req.stationId(), req.expectedVersion());
+        //if it failed → reply CONFLICT
+        if(!updated) {
+            return MessageEnvelope.conflict(request, "Item " + req.equipmentId() + " was changed by another dispatcher or is not available");
+        }
+        //if it worked → read the item again, push to everyone, reply OK
+        //read item again, as it is now
+        Equipment item = controller.getEquipment(req.equipmentId());
+        MessageEnvelope update = MessageEnvelope.push(MessageType.EQUIPMENT_UPDATED, item);
+        // push it to everyone
+        getSessionManager().broadcast(update);
+        // reply OK to the dispatcher who won  → like handleGetAll, but the cargo is the item
+        return MessageEnvelope.ok(request, item);
+    }
+}
