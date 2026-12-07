@@ -48,4 +48,10 @@ public class CrisisSyncServer extends EnhancedServer {
         // reply OK to the dispatcher who won  → like handleGetAll, but the cargo is the item
         return MessageEnvelope.ok(request, item);
     }
+
+    @Override
+    protected void serverStarted() {
+        super.serverStarted();
+        System.out.println("CrisisSync server listening on port " + getPort());
+    }
 }
