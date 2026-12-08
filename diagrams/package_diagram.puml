@@ -14,18 +14,21 @@ package "server.boundary" as ServerBoundary {}
 package "server.control" as ServerControl {}
 package "server.dao" as ServerDAO {}
 
-' External infrastructure
+' External infrastructure (libraries, not written by the team)
 package "javafx" as JavaFX {}
 package "ocsf" as OCSF {}
+package "braude-ocsf-plus" as OCSFPlus {}
 package "jdbc" as JDBC {}
 
 ' Client dependencies
 ClientBoundary ..> ClientControl : <<import>>
 ClientControl ..> CommonProtocol : <<import>>
 ClientControl ..> CommonEntity : <<import>>
+ClientBoundary ..> CommonEntity : <<import>>
 
 ' Server dependencies
 ServerBoundary ..> ServerControl : <<import>>
+ServerBoundary ..> CommonEntity : <<import>>
 ServerControl ..> ServerDAO : <<import>>
 ServerControl ..> CommonProtocol : <<import>>
 ServerControl ..> CommonEntity : <<import>>
@@ -37,8 +40,10 @@ CommonProtocol ..> CommonEntity : <<import>>
 ' Infrastructure dependencies
 ClientBoundary ..> JavaFX : <<access>>
 ServerBoundary ..> JavaFX : <<access>>
-ClientControl ..> OCSF : <<access>>
+ClientControl ..> OCSFPlus : <<access>>
+ServerControl ..> OCSFPlus : <<access>>
 ServerControl ..> OCSF : <<access>>
+OCSFPlus ..> OCSF : <<import>>
 ServerDAO ..> JDBC : <<access>>
 
 @enduml

@@ -19,18 +19,15 @@ repeat
 backward :Indicate the missing or invalid item;
 repeat while () is ([selection incomplete or not exactly one Field Commander]) not ([selection complete])
 
-:Lock the selected resources and verify that all are available;
+:In one transaction: change the task to Active if it is still Ready, then reserve each selected resource in a fixed order if it is still available;
 
-if () then ([all resources available])
-  :Update the resources to Reserved in a single transaction;
-  |TaskController|
-  :Change the task to Active and record the reservation in the audit log;
-  |ReservationController|
+if () then ([task still Ready and all resources available])
+  :Record the reservations and the audit entry, and commit;
   :Push the new statuses to all stations and confirm to the Dispatcher;
-else ([at least one resource is unavailable])
-  :Roll back the whole transaction (no resource is reserved);
-  :Show a failure message naming the unavailable resources;
-  :Refresh the Dispatcher's screen (the task stays Ready);
+else ([task no longer Ready or at least one resource unavailable])
+  :Roll back the whole transaction (nothing is reserved);
+  :Show a failure message naming what failed;
+  :Refresh the Dispatcher's screen to the current state;
   stop
 endif
 

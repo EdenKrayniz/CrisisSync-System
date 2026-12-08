@@ -9,7 +9,9 @@ title CrisisSync - Class Diagram (ECB)
 ' Part 4: design pattern (Strategy) and its Note.
 ' The only arrow in the diagram is generalization (--|>).
 ' Enums, dates and Location are value types: they stay attributes, not lines.
-' Boundary classes are linked only to control classes, never to entities or the DAO layer.
+' Boundary classes are linked only to control classes (and screens to ClientApp / ServerApp), never to entities or the DAO layer.
+' Dependencies between the layers go one way: boundary -> control. A control class never opens or calls a screen:
+' it returns its result (CompletableFuture) and the screen shows it; server pushes reach the screens through listeners.
 
 ' ===================== Users =====================
 
@@ -87,6 +89,7 @@ class EmergencyEvent <<entity>> {
   + canBeClosed() : boolean
   + countCompletedTasks() : int
   + elapsedTime() : Duration
+  + handlingTime() : Duration
 }
 
 class Task <<entity>> {
@@ -96,6 +99,7 @@ class Task <<entity>> {
   - state : TaskState
   - activatedAt : LocalDateTime [0..1]
   - completedAt : LocalDateTime [0..1]
+  - cancelledAt : LocalDateTime [0..1]
   + isOverdue() : boolean
   + hasOpenPrerequisites() : boolean
   + canChangeDependencies() : boolean
@@ -103,6 +107,7 @@ class Task <<entity>> {
 
 class ResourcePackage <<entity>> {
   + hasExactlyOneFieldCommander() : boolean
+  + findMissingItems(selected : List<Resource>) : List<String>
 }
 
 class CrewRequirement <<entity>> {
@@ -147,6 +152,8 @@ class AuditLogEntry <<entity>> {
   - details : String
 }
 
+' A new report type = a new subclass of Report + one generate method in ReportController.
+' Report types change rarely (monthly reports), so we kept explicit methods over a generic generateReport(type).
 abstract class Report <<entity>> {
   - reportId : int
   - month : YearMonth
@@ -237,8 +244,10 @@ enum AuditAction {
   EventCancelled
   EventClosed
   SettlementProcessed
+  ResourcesReserved
   TaskStateChanged
   ResourceUpdated
+  ReportGenerationFailed
 }
 
 ' ===================== Relationships between entities =====================
@@ -252,6 +261,8 @@ Station "1" o-- "0..*" Equipment : holds
 
 ' Events and tasks
 EmergencyEvent "1" *-- "0..*" Task : contains
+' Role names (add in VP on the association ends): dependent 0..* -- prerequisite 0..*
+' A dependent task becomes Ready only when all its prerequisite tasks are Completed.
 Task "0..*" -- "0..*" Task : depends on
 Task "1" *-- "1" ResourcePackage : requires
 ResourcePackage "1" *-- "1..*" CrewRequirement : includes
@@ -267,7 +278,7 @@ EmergencyEvent "1" *-- "0..1" CostSummary : has
 EmergencyEvent "1" *-- "0..1" SettlementApproval : is settled by
 
 ' Audit log
-AuditLogEntry "0..*" -- "1" User : is performed by
+AuditLogEntry "0..*" -- "0..1" User : is performed by
 AuditLogEntry "0..*" -- "0..1" EmergencyEvent : refers to
 
 ' =====================================================================
@@ -299,6 +310,7 @@ class ReportScreen <<boundary>> {
   + onGenerateReport()
   + onSelectReport()
   + showReport(report : Report)
+  + showReports(reports : List<Report>)
   + showError(message : String)
 }
 
@@ -319,12 +331,16 @@ class DispatcherScreen <<boundary>> {
 
 class EventStatusScreen <<boundary>> {
   + onReservePackage()
+  + onConfirmReservation()
   + onAutoAllocate()
   + onCancelTask()
   + onReportCompletion()
   + onReplaceEquipment()
   + showEventStatus(event : EmergencyEvent, tasks : List<Task>)
   + showConflict(message : String)
+  + showReservationOptions(requiredPackage : ResourcePackage, availableResources : List<Resource>)
+  + showMissingItems(items : List<String>)
+  + showConfirmation(message : String)
 }
 
 class FieldCommanderScreen <<boundary>> {
@@ -383,7 +399,7 @@ class ClientUserController <<control>> {
 
 class ClientResourceController <<control>> {
   + loadAllEquipment()
-  + updateEquipment(equipmentId : int, newStatus : EquipmentStatus, stationId : int, version : int)
+  + updateEquipment(equipmentId : int, newStatus : EquipmentStatus, stationId : int, expectedVersion : int)
   + updateCrewAvailability(crewId : int, reason : UnavailabilityReason)
   + startShift(available : boolean)
   + reportFault(equipmentId : int)
@@ -395,19 +411,22 @@ class ClientEventController <<control>> {
   + cancelEvent(eventId : int)
   + closeEvent(eventId : int)
   + loadEventHistory(from : LocalDate, to : LocalDate, type : EventType, state : EventState)
+  + loadTimeline(eventId : int)
   + handleEventUpdate(push : MessageEnvelope)
 }
 
 class ClientTaskController <<control>> {
   + addTask(eventId : int, name : String, estimatedDuration : Duration, prerequisiteIds : List<Integer>, requiredPackage : ResourcePackage)
   + changeDependencies(taskId : int, prerequisiteIds : List<Integer>)
-  + cancelTask(taskId : int)
-  + reportCompletion(taskId : int)
+  + cancelTask(taskId : int) : CompletableFuture<List<String>>
+  + reportCompletion(taskId : int) : CompletableFuture<List<String>>
   + loadAssignedTasks()
 }
 
 class ClientReservationController <<control>> {
-  + reservePackage(taskId : int, resourceIds : List<Integer>)
+  + loadReservationOptions(taskId : int) : CompletableFuture<List<Resource>>
+  + checkSelection(taskId : int, resourceIds : List<Integer>) : List<String>
+  + reservePackage(taskId : int, resourceIds : List<Integer>) : CompletableFuture<List<String>>
   + autoAllocate(taskId : int, criterion : String)
   + replaceEquipment(taskId : int, faultyEquipmentId : int, replacementEquipmentId : int)
 }
@@ -416,6 +435,7 @@ class ClientReportController <<control>> {
   + generateSlaReport(month : YearMonth)
   + generateUtilizationReport(month : YearMonth)
   + loadReports()
+  + selectReport(reportId : int)
 }
 
 ' ---------- server.control ----------
@@ -435,10 +455,13 @@ class UserController <<control>> {
 
 class ResourceController <<control>> {
   + getAllEquipment() : List<Equipment>
-  + updateEquipment(equipmentId : int, newStatus : EquipmentStatus, stationId : int, version : int) : boolean
+  + updateEquipment(equipmentId : int, newStatus : EquipmentStatus, stationId : int, expectedVersion : int) : boolean
+  + getEquipment(equipmentId : int) : Equipment
   + updateCrewAvailability(crewId : int, reason : UnavailabilityReason)
   + startShift(crewId : int, available : boolean)
   + reportFault(equipmentId : int, reporterId : int)
+  + getAvailableResources() : List<Resource>
+  + getResources(resourceIds : List<Integer>) : List<Resource>
 }
 
 class EventController <<control>> {
@@ -457,11 +480,15 @@ class TaskController <<control>> {
   + promoteDependentTasks(taskId : int)
   + countTasksToCancel(taskId : int) : int
   + cancelTask(taskId : int)
+  + getAssignedTasks(crewId : int) : List<Task>
+  + getTask(taskId : int) : Task
 }
 
 class ReservationController <<control>> {
   {static} - MAX_ALTERNATIVES : int = 2
-  + reservePackage(taskId : int, resourceIds : List<Integer>) : boolean
+  + getReservationOptions(taskId : int) : List<Resource>
+  + validateSelection(taskId : int, resourceIds : List<Integer>) : List<String>
+  + reservePackage(taskId : int, resourceIds : List<Integer>) : List<String>
   + autoAllocate(taskId : int, criterion : String) : boolean
   + registerStrategy(criterion : String, strategy : AllocationStrategy)
   + releaseResources(taskId : int)
@@ -477,6 +504,7 @@ class ReportController <<control>> {
 
 class AuditLogController <<control>> {
   + record(action : AuditAction, userId : int, eventId : int, details : String)
+  + recordSystemAction(action : AuditAction, details : String)
   + getEventHistory(from : LocalDate, to : LocalDate, type : EventType, state : EventState) : List<EmergencyEvent>
   + getTimeline(eventId : int) : List<AuditLogEntry>
 }
@@ -532,11 +560,13 @@ MonthEndScheduler "1" -- "1" ReportController : triggers
 ' ---------- Relationships: server controllers working together ----------
 
 ReservationController "1" -- "1" TaskController : updates task states through
+ReservationController "1" -- "1" ResourceController : finds available resources through
 EventController "1" -- "1" TaskController : cancels tasks through
 EventController "1" -- "1" AuditLogController : records actions in
 TaskController "1" -- "1" AuditLogController : records actions in
 ReservationController "1" -- "1" AuditLogController : records actions in
 ResourceController "1" -- "1" AuditLogController : records actions in
+ReportController "1" -- "1" AuditLogController : records actions in
 
 ' ---------- Relationships: server controllers manage entities ----------
 
@@ -545,6 +575,8 @@ ResourceController "1" -- "0..*" Resource : manages
 EventController "1" -- "0..*" EmergencyEvent : manages
 TaskController "1" -- "0..*" Task : manages
 ReservationController "1" -- "0..*" Reservation : manages
+ReservationController "1" -- "0..*" ResourcePackage : validates selections against
+ClientReservationController "1" -- "0..*" ResourcePackage : checks selections against
 ReportController "1" -- "0..*" Report : generates
 AuditLogController "1" -- "0..*" AuditLogEntry : records
 
@@ -642,16 +674,41 @@ EnhancedServer "1" *-- "0..*" RequestHandler : dispatches requests to
 ' Our client gateway uses the framework client, as in exercise 5 (ParkingClientService).
 CrisisSyncServer --|> EnhancedServer
 CrisisSyncClient "1" *-- "1" EnhancedClient : communicates through
-
 ' ---------- common.protocol: our actions and request payloads ----------
-' Each action is a request (client -> server) or a push (server -> all clients).
-' The answer to a request comes back with the same action and a ResponseStatus (OK, CONFLICT, ...).
-' The prototype actions are listed; the full list is decided in task #8.
+' Each request action: client -> server, answered with the same action and a ResponseStatus.
+' Each push action (*_UPDATED): server -> all clients, no answer.
+' Grouped by the client controller that sends it.
 
 enum MessageType {
+  LOGIN
+  SAVE_ACCOUNT
+  DEACTIVATE_ACCOUNT
+  LOAD_INITIAL_DATA
   GET_ALL_EQUIPMENT
   UPDATE_EQUIPMENT
+  UPDATE_CREW_AVAILABILITY
+  START_SHIFT
+  REPORT_FAULT
+  OPEN_EVENT
+  CANCEL_EVENT
+  CLOSE_EVENT
+  GET_EVENT_HISTORY
+  GET_EVENT_TIMELINE
+  ADD_TASK
+  CHANGE_DEPENDENCIES
+  CANCEL_TASK
+  REPORT_COMPLETION
+  GET_ASSIGNED_TASKS
+  GET_RESERVATION_OPTIONS
+  RESERVE_PACKAGE
+  AUTO_ALLOCATE
+  REPLACE_EQUIPMENT
+  GENERATE_SLA_REPORT
+  GENERATE_UTILIZATION_REPORT
+  GET_REPORTS
   EQUIPMENT_UPDATED
+  CREW_UPDATED
+  EVENT_UPDATED
 }
 
 class UpdateEquipmentRequest <<entity>> {
@@ -666,19 +723,20 @@ CrisisSyncClient "1" -- "0..*" MessageEnvelope : sends and receives
 CrisisSyncServer "1" -- "0..*" MessageEnvelope : receives and sends
 
 ' ---------- javafx ----------
-' Application starts the program and switches screens; it displays nothing itself, so it is a control class.
+' ClientApp and ServerApp are the JavaFX Application classes: they open the windows, so they are boundary classes
+' (client.boundary, server.boundary). A screen switches screens by calling ClientApp, so no control class depends on a screen.
 
-abstract class Application <<control>> {
+abstract class Application <<boundary>> {
   {abstract} + start(primaryStage : Stage)
 }
 
-class ClientApp <<control>> {
+class ClientApp <<boundary>> {
   + start(primaryStage : Stage)
   + showMainScreen(role : UserRole)
   + showEventStatus(eventId : int)
 }
 
-class ServerApp <<control>> {
+class ServerApp <<boundary>> {
   + start(primaryStage : Stage)
 }
 
@@ -695,8 +753,6 @@ ClientApp "1" -- "1" EventStatusScreen : opens
 ClientApp "1" -- "1" FieldCommanderScreen : opens
 ClientApp "1" -- "1" CrewMemberScreen : opens
 ClientApp "1" -- "1" EquipmentScreen : opens
-ClientUserController "1" -- "1" ClientApp : switches screens through
-ClientEventController "1" -- "1" ClientApp : switches screens through
 
 ServerApp "1" -- "1" ServerMonitorScreen : opens
 ServerApp "1" -- "1" CrisisSyncServer : starts
@@ -717,6 +773,7 @@ class UserDAO <<control>> {
 
 class EquipmentDAO <<control>> {
   + findAll() : List<Equipment>
+  + findById(equipmentId : int) : Equipment
   + insert(item : Equipment)
   + updateIfVersionMatches(equipmentId : int, newStatus : EquipmentStatus, stationId : int, expectedVersion : int) : boolean
 }
@@ -736,13 +793,15 @@ class EventDAO <<control>> {
 
 class TaskDAO <<control>> {
   + insert(task : Task) : int
+  + findById(taskId : int) : Task
   + updateState(taskId : int, state : TaskState)
   + saveDependencies(taskId : int, prerequisiteIds : List<Integer>)
   + findByEvent(eventId : int) : List<Task>
+  + findByCrewMember(crewId : int) : List<Task>
 }
 
 class ReservationDAO <<control>> {
-  + reserveAllOrNothing(taskId : int, resourceIds : List<Integer>) : boolean
+  + reserveAllOrNothing(taskId : int, commanderId : int, resourceIds : List<Integer>) : List<String>
   + releaseByTask(taskId : int)
   + findInMonth(month : YearMonth) : List<Reservation>
   + replaceEquipmentAtomically(taskId : int, faultyEquipmentId : int, replacementEquipmentId : int) : boolean
@@ -794,6 +853,7 @@ ResourceController "1" -- "1" CrewMemberDAO : stores crew members through
 EventController "1" -- "1" EventDAO : stores events through
 TaskController "1" -- "1" TaskDAO : stores tasks through
 ReservationController "1" -- "1" ReservationDAO : stores reservations through
+ReservationDAO "1" -- "0..*" Reservation : creates and stores
 ReportController "1" -- "1" ReportDAO : stores reports through
 ReportController "1" -- "1" EventDAO : reads events through
 ReportController "1" -- "1" ReservationDAO : reads reservations through
@@ -818,6 +878,12 @@ class NearestResourceStrategy <<control>> {
 }
 
 NearestResourceStrategy --|> AllocationStrategy
+
+class LeastUsedResourceStrategy <<control>> {
+  + rankCandidates(candidates : List<Resource>, event : EmergencyEvent) : List<Resource>
+}
+
+LeastUsedResourceStrategy --|> AllocationStrategy
 ReservationController "1" o-- "1..*" AllocationStrategy : allocates resources with
 
 ' The course plugin cannot import notes in a class diagram.
@@ -826,7 +892,7 @@ ReservationController "1" o-- "1..*" AllocationStrategy : allocates resources wi
 '   <b>Design Pattern: Strategy</b>
 '   Context: ReservationController
 '   Strategy: AllocationStrategy (abstract)
-'   Concrete strategy: NearestResourceStrategy
+'   Concrete strategies: NearestResourceStrategy, LeastUsedResourceStrategy
 '   ----
 '   Requirement served (project story, Auto-Allocate Resources):
 '   the Dispatcher can request automatic allocation of a resource
