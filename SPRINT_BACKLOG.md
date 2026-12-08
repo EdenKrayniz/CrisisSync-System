@@ -139,7 +139,7 @@ Planned or In Progress.
 At the end of each sprint, every task is marked
 as Done or Carried over.
 
-Status snapshot: 2026-12-06.
+Status snapshot: 08-12-2026.
 
 ### Sprint 1: November 20 - November 26, 2026
 
@@ -170,8 +170,8 @@ ECB Class Diagram, Strategy pattern and sequence diagrams.
 | #5 | SLA Activity Diagram | Eden & Joe | 4 | Carried over |
 | #9 | ECB Class Diagram | Eden & Joe | 8 | Carried over |
 | #10 | Strategy Design Pattern | Eden & Joe | 3 | Carried over |
-| #20 | Resource Reservation Sequence Diagram | Eden | 4 | Carried over |
-| #21 | SLA Sequence Diagram | Joe | 4 | Carried over |
+| #20 | Resource Reservation Sequence Diagram | Dvir | 4 | Carried over |
+| #21 | SLA Sequence Diagram | Moshe | 4 | Carried over |
 
 **Sprint Review:**
 
@@ -195,13 +195,13 @@ and optimistic locking.
 | #6 | MySQL database and Equipment table | Moshe | 2 | Done |
 | #7 | IntelliJ project skeleton | Dvir | 3 | Done |
 | #8 | Equipment entity and message protocol | Dvir | 2 | Done |
-| #9 | ECB Class Diagram | Eden & Joe | 8 | In Progress |
+| #9 | ECB Class Diagram | Eden & Joe | 8 | Done |
 | #10 | Strategy Design Pattern | Eden & Joe | 3 | Done |
-| #11 | EquipmentDAO and optimistic locking | Dvir | 4 | In Progress |
-| #12 | OCSF server and broadcast | Dvir | 5 | Planned |
-| #13 | Server Monitor UI | Dvir | 3 | Planned |
-| #14 | OCSF client and login screen | Moshe | 4 | Planned |
-| #15 | Client equipment management screen | Moshe | 5 | Planned |
+| #11 | EquipmentDAO and optimistic locking | Dvir | 4 | Done |
+| #12 | OCSF server and broadcast | Eden | 5 | Done |
+| #13 | Server Monitor UI | Eden | 3 | Done |
+| #14 | OCSF client and login screen | Joe | 4 | Done |
+| #15 | Client equipment management screen | Joe | 5 | Planned |
 | #16 | Client-server integration testing | Joe | 3 | Planned |
 | #23 | Sprint Backlog documentation | Moshe | 3 | Done |
 
@@ -220,10 +220,10 @@ and prepare Assignment 2 for submission.
 | #17 | Concurrent reservation testing | Joe | 3 | Planned |
 | #18 | Build Server and Client JAR files | Dvir | 2 | Planned |
 | #19 | Distributed system rehearsal | Moshe | 3 | Planned |
-| #20 | Resource Reservation Sequence Diagram | Eden | 4 | Planned |
-| #21 | SLA Sequence Diagram | Joe | 4 | Planned |
+| #20 | Resource Reservation Sequence Diagram | Dvir | 4 | Planned |
+| #21 | SLA Sequence Diagram | Moshe | 4 | Planned |
 | #22 | Model-code consistency check | Eden | 3 | Planned |
-| #24 | Architecture documentation | Eden | 3 | Planned |
+| #24 | Architecture documentation | Moshe | 3 | Planned |
 | #25 | Team code walkthrough | Moshe | 3 | Planned |
 | #26 | Prepare submission package | Moshe | 2 | Planned |
 
