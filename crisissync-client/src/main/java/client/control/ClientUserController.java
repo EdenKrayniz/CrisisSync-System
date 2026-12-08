@@ -38,7 +38,6 @@ public class ClientUserController
         {
             return "Port must be between 1 and 65535";
         }
-
         try
         {
             client.connect(host.trim(), port);

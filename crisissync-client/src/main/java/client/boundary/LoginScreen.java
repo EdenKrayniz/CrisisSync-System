@@ -16,19 +16,23 @@ import javafx.application.Platform;
 public class LoginScreen
 {
     private final ClientUserController userController;
+    private final ClientApp clientApp;
     private TextField hostField;
     private TextField portField;
     private Button connectButton;
     private Label errorLabel;
 
     /**
-     * Creates the login screen with the given controller.
+     * Creates the login screen with the given controller
+     * and application reference.
      *
      * @param userController the controller managing the login process
+     * @param clientApp the application managing screen navigation
      */
-    public LoginScreen(ClientUserController userController)
+    public LoginScreen(ClientUserController userController, ClientApp clientApp)
     {
         this.userController = userController;
+        this.clientApp = clientApp;
     }
 
     /**
@@ -89,7 +93,21 @@ public class LoginScreen
         }
         errorLabel.setText("");
         connectButton.setDisable(true);
-        Thread connectionThread = new Thread(() ->
+        Thread connectionThread = createConnectionThread(host, port);
+        connectionThread.setDaemon(true);
+        connectionThread.start();
+    }
+
+    /**
+     * Creates a background thread for the server connection.
+     *
+     * @param host the server IP address
+     * @param port the server port number
+     * @return the connection thread
+     */
+    private Thread createConnectionThread(String host, int port)
+    {
+        return new Thread(() ->
         {
             String result = userController.logIn(host, port);
             Platform.runLater(() ->
@@ -101,12 +119,11 @@ public class LoginScreen
                 }
                 else
                 {
-                    // Successful connection - screen transition will be added later.
+                    clientApp.showMainScreen();
                 }
             });
         });
-
-        connectionThread.setDaemon(true);
-        connectionThread.start();
     }
+
+
 }
