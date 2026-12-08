@@ -65,15 +65,6 @@ public class LoginScreen
         return layout;
     }
 
-    /**
-     * Displays an error message on the login screen.
-     *
-     * @param message the error message to display
-     */
-    public void showError(String message)
-    {
-        errorLabel.setText(message);
-    }
 
     /**
      * Handles the user's login action.
@@ -123,6 +114,16 @@ public class LoginScreen
                 }
             });
         });
+    }
+
+    /**
+     * Displays an error message on the login screen.
+     *
+     * @param message the error message to display
+     */
+    public void showError(String message)
+    {
+        errorLabel.setText(message);
     }
 
 
