@@ -1,8 +1,90 @@
 # CrisisSync Architecture
 
-Group 17, Assignment 2.
+**Course:** 61756 - Software Engineering Methods
 
-> Other sections (#24) are added by the team. This file currently contains the concurrency section.
+**Institution:** ORT Braude College
+
+**Academic Year:** 2026-2027
+
+**Assignment:** 2
+
+## Group Information
+- Group Number: 17
+- Team Member 1:
+    - Name: Joe Abou Ghannam
+    - Student ID: 322470998
+    - Academic Email: joe.abou.ghannam@e.braude.ac.il
+- Team Member 2:
+    - Name: Eden Krainits
+    - Student ID: 211589742
+    - Academic Email: eden.krainits@e.braude.ac.il 
+- Team Member 3:
+    - Name: Dvir Klein
+    - Student ID: 318931169
+    - Academic Email: dvir.klein@e.braude.ac.il
+- Team Member 4:
+    - Name: Moshe Ben Shabat
+    - Student ID: 206394793
+    - Academic Email: moshe.ben.shabat@e.braude.ac.il
+
+---
+
+## Team Roles and Responsibilities
+
+| Team Member | Scrum Role | Primary Responsibilities |
+|---|---|---|
+| Eden Krainits | Product Owner | Requirements, architecture and backlog prioritization |
+| Moshe Ben Shabat | Scrum Master | Team coordination, database, integration and documentation |
+| Dvir Klein | Developer | Java infrastructure, server development and OCSF communication |
+| Joe Abou Ghannam | Developer | UML modeling, system design and testing |
+
+## System Diagrams
+
+### Package Diagram
+
+![Package Diagram](diagrams/package_diagram.png)
+
+### Class Diagram
+
+![Class Diagram](diagrams/class_diagram.png)
+
+### Activity Diagram - Resource Reservation
+
+![Resource Reservation Activity Diagram](diagrams/activity_reserve.png)
+
+### Activity Diagram - SLA Reports
+
+![SLA Activity Diagram](diagrams/activity_sla.png)
+
+### Sequence Diagram - Resource Reservation
+
+![Resource Reservation Sequence Diagram](diagrams/sequence_reserve.png)
+
+### Sequence Diagram - SLA Reports
+
+![SLA Sequence Diagram](diagrams/sequence_sla.png)
+
+---
+
+## Design Pattern: Strategy
+
+The Strategy design pattern supports automatic resource allocation according to a criterion selected by the Dispatcher.
+
+- **Context:** `ReservationController`
+- **Abstract Strategy:** `AllocationStrategy`
+- **Concrete Strategies:**
+  - `NearestResourceStrategy` ranks available resources by proximity to the emergency event.
+  - `LeastUsedResourceStrategy` ranks available resources by lowest utilization.
+
+Each strategy defines its own ranking logic through the `rankCandidates(candidates, event)` method.
+
+The `ReservationController` selects the appropriate strategy according to the requested criterion.
+
+New allocation criteria can be introduced by extending `AllocationStrategy` and registering the new strategy using `registerStrategy()`, without modifying the existing `autoAllocate()` logic.
+
+This design satisfies the project requirement for extensible automatic resource allocation.
+
+---
 
 ## Concurrency: Preventing Double Reservations
 
@@ -42,13 +124,13 @@ It applies only to reservations, so other updates (for example, returning an ite
 
 ### Why Optimistic and Not Pessimistic
 With pessimistic locking (for example `SELECT ... FOR UPDATE`), the row is locked
-while one user works on it, and every other request for that item waits.
+until the transaction ends, and competing updates may wait for the lock.
 This has two costs:
 - **Waiting:** if the first user is slow, everyone else is blocked.
 - **Deadlock risk:** if A locks item 101 and waits for 102 while B locks 102 and waits for 101,
   both wait forever until the database aborts one of them.
 
-For a single-row update, optimistic locking holds no lock while the user works, so nobody waits and deadlock cannot happen.
+Optimistic locking holds no database lock while the user works. The conditional UPDATE may briefly acquire a row lock, but it reduces lock duration and contention.
 (Reserving a whole package updates several rows in one transaction; see "Reserving a Package" below for how deadlock is prevented there.)
 Its cost is that the losing request must be retried. In our system that cost is low:
 two Dispatchers clicking the same item in the same second is rare,
@@ -66,8 +148,7 @@ pushes `EQUIPMENT_UPDATED` to all connected clients, so every screen shows the n
 ### Where in the Code and How We Tested It
 - `EquipmentDAO.updateIfVersionMatches(equipmentId, newStatus, stationId, expectedVersion)`
   runs the conditional UPDATE and returns `true` if one row was updated, `false` on conflict.
-- `ResourceController` turns `false` into `ResponseStatus.CONFLICT`, and `true` into `OK`
-  plus an `EQUIPMENT_UPDATED` broadcast.
+- `ResourceController.updateEquipment()` delegates the update to `EquipmentDAO` and returns the boolean result to the server request-handling layer.
 - `EquipmentDAOManualCheck` tests the three cases against the real database:
   A reserves with the current version → `true`; B reserves with the old version → `false`;
   reserving item 103 (OutOfService) with the correct version → `false`, row unchanged.
@@ -75,6 +156,8 @@ pushes `EQUIPMENT_UPDATED` to all connected clients, so every screen shows the n
 - A load test with many simultaneous requests is planned in #17 to verify NFR-03.
 
 ## Reserving a Package (several resources at once)
+
+This section describes the full-system design. The current prototype implements single-equipment updates through EquipmentDAO.
 
 A package (for example ambulance + fire truck + one Field Commander) must be reserved **all or nothing** (UC-16 step 4).
 This is a different problem from updating one item, so it uses a short transaction instead of a single statement.
@@ -98,8 +181,8 @@ The method returns the list of failures. An empty list means success.
 | Decision | Why |
 |---|---|
 | Task, resources, `Reservation` rows and audit entry in **one transaction** | A crash between them can never leave reserved resources for a Ready task, or a reservation without its record. |
-| The **task is updated first**, with `state = 'Ready'` | Two Dispatchers reserving different resources for the same task: the second fails. A double-clicked confirmation or a retry after a lost answer also fails safely. |
-| **Fixed lock order**: task, then crew members, then equipment, by ascending id | Each `UPDATE` keeps its row lock until `COMMIT`/`ROLLBACK`. If two transactions lock the same rows in different orders, each waits for the other (deadlock). With one global order a cycle cannot form, for any number of users. Resource ids are unique across crew and equipment (`Resource.resourceId`). |
+| The **task is updated first**, with `state = 'Ready'` | Two Dispatchers reserving different resources for the same task: the second fails. A double-clicked confirmation or a retry after a lost answer must not create a duplicate reservation. |
+| **Fixed lock order**: task, then crew members, then equipment, by ascending id | Each `UPDATE` keeps its row lock until `COMMIT`/`ROLLBACK`. If two transactions lock the same rows in different orders, each waits for the other (deadlock). A consistent lock order prevents circular waits between transactions that follow the same order and reduces deadlock risk. Resource ids are unique across crew and equipment (`Resource.resourceId`). |
 | Check `status = 'Available'`, not `version` | For a reservation the only question is "is it free now?". A version check would also reject reservations after an unrelated change (for example engine hours). The window is small, because the options are loaded fresh from the server each time the Dispatcher opens the selection. |
 | The reservation still **increments `version`** | A Logistics Officer with a stale screen cannot then move or edit a reserved item: his `UPDATE_EQUIPMENT` fails with CONFLICT. |
 | Validation of type and quantity runs **before** the transaction, availability **inside** it | `validateSelection` loads the selected resources by id and checks them against the package (`ResourcePackage.findMissingItems`) → `BAD_REQUEST`. Availability is decided only by the DAO, so a race is always reported as `CONFLICT`, never as a client error. |
@@ -147,6 +230,9 @@ Result on 2026-12-07: **5 of 5 behaved as expected.**
 | 5 | The task or the whole event is cancelled during selection | "task no longer Ready"; or, if the reservation won, the cancellation releases it | Task updated first, fixed order |
 | 6 | Logistics updates a reserved item from a stale screen | CONFLICT for the Logistics Officer | `version` incremented by the reservation |
 | 7 | Incomplete selection, two commanders, the same resource twice | Rejected on the client; re-rejected on the server with BAD_REQUEST | `findMissingItems` |
-| 8 | Server crash before / after COMMIT | Before: nothing saved. After: saved, and a retry is accepted as already done | Transaction, idempotent retry |
+| 8 | Server crash before / after COMMIT | Before: nothing saved. After: reservation remains saved, and a retry must not create a duplicate reservation | Transaction, task-state check |
 | 9 | Double click on Confirm | One reservation only | Task updated first |
 | 10 | 100 simultaneous requests for one resource, 1000 times (NFR-03) | Zero double and zero partial reservations | All of the above (#17) |
+
+
+
