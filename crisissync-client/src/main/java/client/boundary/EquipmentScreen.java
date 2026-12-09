@@ -17,9 +17,11 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import java.time.LocalDateTime;
 import java.util.List;
 import javafx.scene.control.Alert;
-import il.ac.braude.ocsfplus.protocol.ResponseStatus;
+import client.control.EquipmentUpdateResult;
 import javafx.application.Platform;
 import java.util.ArrayList;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 
 /**
@@ -61,9 +63,11 @@ public class EquipmentScreen
         Label titleLabel = new Label("CrisisSync - Equipment Management");
         equipmentTable = new TableView<>();
         configureTable();
+        Label statusLabel = new Label("Select New Status");
         statusComboBox = new ComboBox<>();
         statusComboBox.getItems().addAll(EquipmentStatus.values());
         statusComboBox.setPromptText("Select status");
+        Label stationLabel = new Label("Enter New Station ID");
         stationIdField = new TextField();
         stationIdField.setPromptText("Enter station ID");
         updateButton = new Button("Update Equipment");
@@ -72,7 +76,9 @@ public class EquipmentScreen
         messageLabel = new Label();
         configureSelectionListener();
         VBox layout = new VBox(10, titleLabel, equipmentTable,
-                statusComboBox, stationIdField, updateButton, messageLabel);
+                statusLabel, statusComboBox,
+                stationLabel, stationIdField,
+                updateButton, messageLabel);
         layout.setAlignment(Pos.CENTER);
         layout.setPadding(new Insets(20));
         registerEquipmentUpdates();
@@ -114,6 +120,13 @@ public class EquipmentScreen
                 new TableColumn<>("Version");
         versionColumn.setCellValueFactory(cell ->
                 new ReadOnlyObjectWrapper<>(cell.getValue().getVersion()));
+        idColumn.setPrefWidth(105);
+        typeColumn.setPrefWidth(175);
+        statusColumn.setPrefWidth(120);
+        stationColumn.setPrefWidth(90);
+        engineHoursColumn.setPrefWidth(110);
+        lastUpdateColumn.setPrefWidth(230);
+        versionColumn.setPrefWidth(75);
         equipmentTable.getColumns().add(idColumn);
         equipmentTable.getColumns().add(typeColumn);
         equipmentTable.getColumns().add(statusColumn);
@@ -139,6 +152,7 @@ public class EquipmentScreen
                     selectedEquipment = newValue;
                     if (newValue != null)
                     {
+                        messageLabel.setText("");
                         statusComboBox.setValue(newValue.getStatus());
                         stationIdField.setText(
                                 String.valueOf(newValue.getCurrentStationId()));
@@ -153,8 +167,7 @@ public class EquipmentScreen
     }
 
     /**
-     * Requests equipment records from the server,
-     * displays the response and applies pending updates.
+     * Requests equipment records asynchronously through the controller.
      */
     private void loadEquipment()
     {
@@ -164,54 +177,108 @@ public class EquipmentScreen
         }
         equipmentLoading = true;
         updateButton.setDisable(true);
-        resourceController.loadAllEquipment().whenComplete((response, error) ->
+        CompletableFuture<List<Equipment>> equipmentFuture =
+                resourceController.loadAllEquipment();
+        equipmentFuture.whenComplete(
+                (items, error) -> this.handleEquipmentResponse(items, error));
+    }
+
+    /**
+     * Handles the equipment loading result, updates the table
+     * and applies pending equipment updates.
+     *
+     * @param items the equipment list returned by the controller
+     * @param error the exception if the loading operation failed
+     */
+    private void handleEquipmentResponse(List<Equipment> items, Throwable error)
+    {
+        Platform.runLater(() ->
         {
-            Platform.runLater(() ->
+            try
             {
-                try
-                {
-                    if (error != null)
-                    {
-                        showError("Unable to load equipment data");
-                        error.printStackTrace();
-                    }
-                    else if (response.isOk())
-                    {
-                        List<Equipment> items = new ArrayList<>();
-
-                        for (Object item : response.payloadAs(ArrayList.class))
-                        {
-                            items.add(Equipment.class.cast(item));
-                        }
-
-                        showEquipment(items);
-                    }
-                    else
-                    {
-                        showError("Unable to load equipment data");
-                        System.err.println(response.getErrorMessage());
-                    }
-
-                    for (Equipment equipment : pendingUpdates)
-                    {
-                        refreshEquipment(equipment);
-                    }
-                }
-                catch (RuntimeException e)
+                if (error != null)
                 {
                     showError("Unable to load equipment data");
-                    e.printStackTrace();
+                    error.printStackTrace();
                 }
-                finally
+                else
                 {
-                    equipmentLoading = false;
-                    pendingUpdates.clear();
-                    updateButton.setDisable(selectedEquipment == null ||
-                            updateInProgress);
+                    showEquipment(items);
                 }
-            });
+                for (Equipment equipment : pendingUpdates)
+                {
+                    refreshEquipment(equipment);
+                }
+            }
+            catch (RuntimeException e)
+            {
+                showError("Unable to load equipment data");
+                e.printStackTrace();
+            }
+            finally
+            {
+                equipmentLoading = false;
+                pendingUpdates.clear();
+                updateButton.setDisable(selectedEquipment == null || updateInProgress);
+            }
         });
     }
+
+    /**
+     * Replaces an equipment record with its updated version
+     * while preserving the current table selection.
+     *
+     * @param updatedEquipment the updated equipment received from the server
+     */
+    private void refreshEquipment(Equipment updatedEquipment)
+    {
+        for (int i = 0; i < equipmentTable.getItems().size(); i++)
+        {
+            Equipment currentEquipment = equipmentTable.getItems().get(i);
+            if (currentEquipment.getEquipmentId() ==
+                    updatedEquipment.getEquipmentId())
+            {
+                if (updatedEquipment.getVersion() >
+                        currentEquipment.getVersion())
+                {
+                    boolean wasSelected =
+                            equipmentTable.getSelectionModel().getSelectedIndex() == i;
+                    refreshingTable = true;
+                    try
+                    {
+                        equipmentTable.getItems().set(i, updatedEquipment);
+
+                        if (wasSelected)
+                        {
+                            equipmentTable.getSelectionModel().select(updatedEquipment);
+                        }
+                    }
+                    catch (RuntimeException e)
+                    {
+                        showError("Unable to refresh equipment data");
+                        e.printStackTrace();
+                    }
+                    finally
+                    {
+                        refreshingTable = false;
+                    }
+                }
+                return;
+            }
+        }
+    }
+
+    /**
+     * Displays the given equipment records in the table.
+     *
+     * @param items the equipment records to display
+     */
+    public void showEquipment(List<Equipment> items)
+    {
+        equipmentTable.getItems().setAll(items);
+    }
+
+
 
     /**
      * Validates the selected equipment and the update form
@@ -248,105 +315,90 @@ public class EquipmentScreen
         messageLabel.setText("");
         updateInProgress = true;
         updateButton.setDisable(true);
-        resourceController.updateEquipment(
-                selectedEquipment.getEquipmentId(),
-                newStatus,
-                stationId,
-                selectedEquipment.getVersion()
-        ).whenComplete((response, error) ->
+        CompletableFuture<EquipmentUpdateResult> updateFuture =
+                resourceController.updateEquipment(
+                        selectedEquipment.getEquipmentId(),
+                        newStatus,
+                        stationId,
+                        selectedEquipment.getVersion());
+        updateFuture.whenComplete(
+                (result, error) -> this.handleUpdateResponse(result, error));
+    }
+
+    /**
+     * Handles the equipment update result and updates the user interface.
+     *
+     * @param result the result returned by the controller
+     * @param error the exception if the update operation failed
+     */
+    private void handleUpdateResponse(EquipmentUpdateResult result, Throwable error)
+    {
+        Platform.runLater(() ->
         {
-            Platform.runLater(() ->
+            updateInProgress = false;
+            updateButton.setDisable(selectedEquipment == null || equipmentLoading);
+            if (error != null)
             {
-                updateInProgress = false;
-                updateButton.setDisable(selectedEquipment == null);
-                if (error != null)
-                {
-                    showError("Unable to update equipment");
-                    error.printStackTrace();
-                }
-                else if (response.isOk())
-                {
-                    clearEquipmentSelection();
-                    showSuccess("Equipment updated successfully");
-                }
-                else if (response.getStatus() == ResponseStatus.CONFLICT)
-                {
-                    clearEquipmentSelection();
-                    showConflict(response.getErrorMessage());
-                    loadEquipment();
-                }
-                else
-                {
-                    showError(response.getErrorMessage());
-                }
-            });
+                showError("Unable to communicate with the server. Please try again.");
+                error.printStackTrace();
+            }
+            else if (result == EquipmentUpdateResult.SUCCESS)
+            {
+                clearEquipmentSelection();
+                showSuccess("Equipment updated successfully");
+            }
+            else if (result == EquipmentUpdateResult.CONFLICT)
+            {
+                clearEquipmentSelection();
+                showConflict("The equipment has changed or is no longer available. Please try again.");
+                loadEquipment();
+            }
+            else
+            {
+                showError("Equipment update failed. Please check the entered details and try again.");
+            }
         });
     }
 
-    /**
-     * Replaces an equipment record with its updated version.
-     *
-     * @param updatedEquipment the updated equipment received from the server
-     */
-    private void refreshEquipment(Equipment updatedEquipment)
-    {
-        for (int i = 0; i < equipmentTable.getItems().size(); i++)
-        {
-            Equipment currentEquipment = equipmentTable.getItems().get(i);
-            if (currentEquipment.getEquipmentId() ==
-                    updatedEquipment.getEquipmentId())
-            {
-                if (updatedEquipment.getVersion() >
-                        currentEquipment.getVersion())
-                {
-                    refreshingTable = true;
-                    try
-                    {
-                        equipmentTable.getItems().set(i, updatedEquipment);
-                    }
-                    catch (RuntimeException e)
-                    {
-                        showError("Unable to refresh equipment data");
-                        e.printStackTrace();
-                    }
-                    finally
-                    {
-                        refreshingTable = false;
-                    }
-                }
-                return;
-            }
-        }
-    }
 
     /**
-     * Registers the screen for equipment updates
-     * and stores incoming updates while equipment is loading.
+     * Registers the screen for equipment updates from the controller.
      */
     private void registerEquipmentUpdates()
     {
         try
         {
-            resourceController.setEquipmentUpdateListener(equipment ->
-            {
-                Platform.runLater(() ->
-                {
-                    if (equipmentLoading)
-                    {
-                        pendingUpdates.add(equipment);
-                    }
-                    else
-                    {
-                        refreshEquipment(equipment);
-                    }
-                });
-            });
+            Consumer<Equipment> listener =
+                    equipment -> this.handleEquipmentUpdate(equipment);
+
+            resourceController.setEquipmentUpdateListener(listener);
         }
         catch (IllegalStateException e)
         {
-            showError("Unable to receive automatic equipment updates");
+            showError("Automatic updates are unavailable. Equipment data may be outdated.");
             e.printStackTrace();
         }
+    }
+
+    /**
+     * Handles an incoming equipment update on the JavaFX Application Thread.
+     * Stores the update if equipment data is currently loading.
+     *
+     * @param equipment the updated equipment received from the controller
+     */
+    private void handleEquipmentUpdate(Equipment equipment)
+    {
+        Platform.runLater(() ->
+        {
+            if (equipmentLoading)
+            {
+                pendingUpdates.add(equipment);
+            }
+            else
+            {
+                refreshEquipment(equipment);
+            }
+        });
     }
 
     /**
@@ -359,16 +411,6 @@ public class EquipmentScreen
         statusComboBox.setValue(null);
         stationIdField.clear();
         updateButton.setDisable(true);
-    }
-
-    /**
-     * Displays the given equipment records in the table.
-     *
-     * @param items the equipment records to display
-     */
-    public void showEquipment(List<Equipment> items)
-    {
-        equipmentTable.getItems().setAll(items);
     }
 
     /**
@@ -397,7 +439,7 @@ public class EquipmentScreen
      * Displays a conflict alert when the server
      * rejects an equipment update.
      *
-     * @param message the conflict reason returned by the server
+     * @param message the conflict message to display
      */
     public void showConflict(String message)
     {

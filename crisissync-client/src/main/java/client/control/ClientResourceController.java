@@ -7,6 +7,9 @@ import common.entity.EquipmentStatus;
 import common.protocol.UpdateEquipmentRequest;
 import common.entity.Equipment;
 import java.util.function.Consumer;
+import java.util.List;
+import java.util.ArrayList;
+import il.ac.braude.ocsfplus.protocol.ResponseStatus;
 
 /**
  * Manages client-side equipment operations
@@ -30,13 +33,43 @@ public class ClientResourceController
     /**
      * Requests all equipment records from the server.
      *
-     * @return a future containing the server response
+     * @return a future containing the list of equipment records
      */
-    public CompletableFuture<MessageEnvelope> loadAllEquipment()
+    public CompletableFuture<List<Equipment>> loadAllEquipment()
     {
-        return client.sendRequest(MessageType.GET_ALL_EQUIPMENT, null);
+        CompletableFuture<MessageEnvelope> responseFuture =
+                client.sendRequest(MessageType.GET_ALL_EQUIPMENT, null);
+
+        return responseFuture.thenApply(
+                response -> this.extractEquipmentList(response));
     }
 
+    /**
+     * Extracts the equipment list from the server response.
+     *
+     * @param response the server response envelope
+     * @return the extracted equipment list
+     * @throws IllegalStateException if the request failed or the equipment list is missing
+     */
+    private List<Equipment> extractEquipmentList(MessageEnvelope response)
+    {
+        if (!response.isOk())
+        {
+            throw new IllegalStateException(response.getErrorMessage());
+        }
+        ArrayList<?> payload = response.payloadAs(ArrayList.class);
+        if (payload == null)
+        {
+            throw new IllegalStateException(
+                    "Equipment list is missing from the server response");
+        }
+        List<Equipment> items = new ArrayList<>();
+        for (Object item : payload)
+        {
+            items.add((Equipment) item);
+        }
+        return items;
+    }
     /**
      * Requests an equipment update using optimistic locking.
      *
@@ -44,13 +77,38 @@ public class ClientResourceController
      * @param newStatus the requested equipment status
      * @param stationId the requested station identifier
      * @param expectedVersion the version observed by the client
-     * @return a future containing the server response
+     * @return a future containing the equipment update result
      */
-    public CompletableFuture<MessageEnvelope> updateEquipment(int equipmentId, EquipmentStatus newStatus,
+    public CompletableFuture<EquipmentUpdateResult> updateEquipment(
+            int equipmentId, EquipmentStatus newStatus,
             int stationId, int expectedVersion)
     {
-        UpdateEquipmentRequest request = new UpdateEquipmentRequest(equipmentId, newStatus, stationId, expectedVersion);
-        return client.sendRequest(MessageType.UPDATE_EQUIPMENT, request);
+        UpdateEquipmentRequest request = new UpdateEquipmentRequest(
+                equipmentId, newStatus, stationId, expectedVersion);
+        CompletableFuture<MessageEnvelope> responseFuture =
+                client.sendRequest(MessageType.UPDATE_EQUIPMENT, request);
+        return responseFuture.thenApply(
+                response -> this.extractUpdateResult(response));
+    }
+
+    /**
+     * Determines the equipment update result from the server response.
+     *
+     * @param response the server response envelope
+     * @return the result of the equipment update
+     */
+    private EquipmentUpdateResult extractUpdateResult(MessageEnvelope response)
+    {
+        if (response.isOk())
+        {
+            return EquipmentUpdateResult.SUCCESS;
+        }
+        if (response.getStatus() == ResponseStatus.CONFLICT)
+        {
+            return EquipmentUpdateResult.CONFLICT;
+        }
+        System.err.println(response.getErrorMessage());
+        return EquipmentUpdateResult.FAILURE;
     }
 
     /**
@@ -71,7 +129,7 @@ public class ClientResourceController
         if (equipmentUpdateListener == null)
         {
             client.onPush(MessageType.EQUIPMENT_UPDATED,
-                    this::handleResourceUpdate);
+                    push -> this.handleResourceUpdate(push));
         }
         this.equipmentUpdateListener = listener;
     }
