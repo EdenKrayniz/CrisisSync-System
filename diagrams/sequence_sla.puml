@@ -1,0 +1,350 @@
+@startuml
+
+title CrisisSync - Generate and View SLA Reports
+
+actor "System Administrator" as Admin
+boundary "reportScreen : ReportScreen" as Screen
+control "clientReportController : ClientReportController" as CRC
+control "client : CrisisSyncClient" as Client
+control "connection : ConnectionToClient" as Connection
+control "server : CrisisSyncServer" as Server
+control "reportController : ReportController" as RC
+control "eventDAO : EventDAO" as EDAO
+entity "event : EmergencyEvent" as Event
+control "reportDAO : ReportDAO" as RDAO
+entity "slaReport : SlaReport" as Report
+control "auditLogController : AuditLogController" as Audit
+boundary "scheduler : MonthEndScheduler" as Scheduler
+actor "System Clock / Scheduler" as Clock
+
+== Generate SLA Report on Demand ==
+
+loop First request or retry after invalid month
+
+    Admin -> Screen : onGenerateReport()
+    activate Screen
+
+    Screen -> CRC : generateSlaReport(month)
+    activate CRC
+
+    CRC -> Client : sendRequest(GENERATE_SLA_REPORT, month)
+    activate Client
+
+    Client -> Server : handleMessageFromClient(msg, connection)
+    activate Server
+
+    Server -> RC : generateSlaReport(month)
+    activate RC
+
+    alt Current or future month
+
+        note over RC
+            Invalid month.
+            Only past months are allowed.
+        end note
+
+        RC --> Server : Validation failure
+
+        note over Server
+            ResponseStatus.BAD_REQUEST
+        end note
+
+    else Past month
+
+        RC -> EDAO : findCompletedInMonth(month)
+        activate EDAO
+
+        EDAO --> RC : events or retrieval error
+        deactivate EDAO
+
+        alt Database retrieval error
+
+            note over RC
+                No new report is stored.
+                Existing reports remain unchanged.
+            end note
+
+            RC --> Server : Retrieval failure
+
+            note over Server
+                ResponseStatus.ERROR
+            end note
+
+        else Successful retrieval
+
+            note over RC, EDAO
+                Include events whose last task
+                reached a final state in the selected month.
+                Exclude cancelled events.
+            end note
+
+            alt No completed events
+
+                note over RC
+                    Build an SLA report with an empty
+                    averageTimeByEventType map.
+                    Display a no-data message in the report.
+                end note
+
+            else Completed events found
+
+                loop For each eligible event
+
+                    RC -> Event : handlingTime()
+                    activate Event
+
+                    note over Event
+                        Calculate duration from openedAt
+                        to the latest task completedAt.
+                    end note
+
+                    Event --> RC : duration
+                    deactivate Event
+
+                end
+
+                note over RC
+                    Group durations by EventType.
+                    Calculate average duration per type.
+                    Populate averageTimeByEventType.
+                    Types without data remain absent.
+                end note
+
+            end
+
+            create Report
+            RC -> Report : <<create>>
+
+            RC -> RDAO : save(report)
+            activate RDAO
+
+            RDAO --> RC : saved or storage error
+            deactivate RDAO
+
+            alt Report saved successfully
+
+                RC --> Server : report
+
+                note over Server
+                    ResponseStatus.OK
+                end note
+
+            else Database storage error
+
+                note over RC
+                    No new report is stored.
+                    Existing reports remain unchanged.
+                end note
+
+                RC --> Server : Storage failure
+
+                note over Server
+                    ResponseStatus.ERROR
+                end note
+
+            end
+
+        end
+
+    end
+
+    deactivate RC
+
+    Server -> Connection : sendToClient(msg)
+    activate Connection
+
+    Connection -> Client : handleMessageFromServer(msg)
+
+    deactivate Connection
+    deactivate Server
+
+    Client --> CRC : asynchronous response
+
+    deactivate Client
+
+    CRC --> Screen : report or failure
+
+    deactivate CRC
+
+    alt ResponseStatus.OK
+
+        Screen -> Screen : showReport(report)
+
+        note over Screen
+            Display the graphical SLA report.
+            Show "No data" for missing event types.
+            If the report is empty, indicate that
+            no events were completed.
+        end note
+
+    else ResponseStatus.BAD_REQUEST
+
+        Screen -> Screen : showError(message)
+
+        note over Screen
+            Select a valid past month and retry.
+        end note
+
+    else ResponseStatus.ERROR
+
+        Screen -> Screen : showError(message)
+
+    end
+
+    deactivate Screen
+
+end
+
+== Automatic Monthly Report Generation ==
+
+Clock -> Scheduler : onMonthEnd()
+activate Scheduler
+
+Scheduler -> RC : generateMonthlyReports()
+activate RC
+
+note over RC
+    Use the month that has just ended.
+end note
+
+RC -> RC : generateUtilizationReport(month)
+
+alt Utilization report generation failed
+
+    RC -> Audit : recordSystemAction(ReportGenerationFailed, details)
+    activate Audit
+    deactivate Audit
+
+    note over RC
+        Record the failure and continue
+        with SLA report generation.
+    end note
+
+else Utilization report generated successfully
+
+    note over RC
+        The utilization report is stored
+        and available for viewing.
+    end note
+
+end
+
+RC -> RC : generateSlaReport(month)
+
+note over RC
+    Reuse the server-side SLA generation logic
+    from the on-demand generation flow.
+end note
+
+alt SLA report generation failed
+
+    RC -> Audit : recordSystemAction(ReportGenerationFailed, details)
+    activate Audit
+    deactivate Audit
+
+else SLA report generated successfully
+
+    note over RC
+        The SLA report is stored
+        and available for viewing.
+    end note
+
+end
+
+note over RC
+    Only successfully generated reports
+    are available to the administrator.
+    Failed reports can be generated on demand.
+end note
+
+RC --> Scheduler : generation completed
+
+deactivate RC
+deactivate Scheduler
+
+== View Existing Reports ==
+
+note over Admin, Screen
+    Administrator opens the reports screen.
+end note
+
+activate Screen
+
+Screen -> CRC : loadReports()
+activate CRC
+
+CRC -> Client : sendRequest(GET_REPORTS, payload)
+activate Client
+
+Client -> Server : handleMessageFromClient(msg, connection)
+activate Server
+
+Server -> RC : getReports()
+activate RC
+
+RC -> RDAO : findAll()
+activate RDAO
+
+RDAO --> RC : reports
+deactivate RDAO
+
+RC --> Server : reports
+deactivate RC
+
+Server -> Connection : sendToClient(msg)
+activate Connection
+
+Connection -> Client : handleMessageFromServer(msg)
+
+deactivate Connection
+deactivate Server
+
+Client --> CRC : asynchronous response
+deactivate Client
+
+CRC --> Screen : reports
+deactivate CRC
+
+alt Reports available
+
+    Screen -> Screen : showReports(reports)
+
+    note over Screen
+        Display available reports
+        by report type and month.
+    end note
+
+    Admin -> Screen : onSelectReport()
+
+    Screen -> CRC : selectReport(reportId)
+    activate CRC
+
+    note over CRC
+        Select the requested report locally.
+        No additional server request is required.
+    end note
+
+    CRC --> Screen : report
+    deactivate CRC
+
+    Screen -> Screen : showReport(report)
+
+    note over Screen
+        Display the selected report
+        with its graphical presentation.
+    end note
+
+else No reports available
+
+    Screen -> Screen : showError(message)
+
+    note over Screen
+        No reports are available.
+        Reports can be generated on demand.
+    end note
+
+end
+
+deactivate Screen
+
+@enduml
