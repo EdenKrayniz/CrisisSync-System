@@ -5,9 +5,7 @@ import javafx.stage.Stage;
 import client.control.CrisisSyncClient;
 import client.control.ClientUserController;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.scene.layout.VBox;
-import javafx.geometry.Pos;
+import client.control.ClientResourceController;
 
 /**
  * Manages the CrisisSync client application,
@@ -60,14 +58,14 @@ public class ClientApp extends Application
     }
 
     /**
-     * Displays the main screen after a successful connection.
+     * Displays the equipment management screen
+     * after a successful connection to the server.
      */
     public void showMainScreen()
     {
-        Label titleLabel = new Label("Connected successfully");
-        VBox layout = new VBox(titleLabel);
-        layout.setAlignment(Pos.CENTER);
-        Scene scene = new Scene(layout, 400, 300);
+        ClientResourceController resourceController = new ClientResourceController(client);
+        EquipmentScreen equipmentScreen = new EquipmentScreen(resourceController);
+        Scene scene = new Scene(equipmentScreen.createView(), 1000, 600);
         primaryStage.setScene(scene);
     }
 }

@@ -20,8 +20,7 @@ public class ClientUserController
         this.client = client;
     }
     /**
-     * Validates the connection details and attempts
-     * to connect the user to the server.
+     * Attempts to connect the user to the server.
      *
      * @param host the server IP address
      * @param port the server port number
@@ -29,23 +28,15 @@ public class ClientUserController
      */
     public String logIn(String host, int port)
     {
-        if (host == null || host.isBlank())
-        {
-            return "Server address is required";
-        }
-
-        if (port < 1 || port > 65535)
-        {
-            return "Port must be between 1 and 65535";
-        }
         try
         {
-            client.connect(host.trim(), port);
+            client.connect(host, port);
             return null;
         }
         catch (IOException e)
         {
-            return "Connection failed: " + e.getMessage();
+            e.printStackTrace();
+            return "Unable to connect to the server. Please check the server address and port and try again.";
         }
     }
 }

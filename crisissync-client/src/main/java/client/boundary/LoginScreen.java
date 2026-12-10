@@ -65,15 +65,6 @@ public class LoginScreen
         return layout;
     }
 
-    /**
-     * Displays an error message on the login screen.
-     *
-     * @param message the error message to display
-     */
-    public void showError(String message)
-    {
-        errorLabel.setText(message);
-    }
 
     /**
      * Handles the user's login action.
@@ -88,7 +79,18 @@ public class LoginScreen
         }
         catch (NumberFormatException e)
         {
-            showError("Port must be an integer");
+            showError("Please enter a whole number between 1 and 65535 for the server port.");
+            return;
+        }
+        if (host == null || host.isBlank())
+        {
+            showError("Server address is required");
+            return;
+        }
+
+        if (port < 1 || port > 65535)
+        {
+            showError("Port must be between 1 and 65535");
             return;
         }
         errorLabel.setText("");
@@ -109,7 +111,7 @@ public class LoginScreen
     {
         return new Thread(() ->
         {
-            String result = userController.logIn(host, port);
+            String result = userController.logIn(host.trim(), port);
             Platform.runLater(() ->
             {
                 connectButton.setDisable(false);
@@ -123,6 +125,16 @@ public class LoginScreen
                 }
             });
         });
+    }
+
+    /**
+     * Displays an error message on the login screen.
+     *
+     * @param message the error message to display
+     */
+    public void showError(String message)
+    {
+        errorLabel.setText(message);
     }
 
 
