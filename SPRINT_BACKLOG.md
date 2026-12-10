@@ -201,13 +201,25 @@ and optimistic locking.
 | #12 | OCSF server and broadcast | Eden | 5 | Done |
 | #13 | Server Monitor UI | Eden | 3 | Done |
 | #14 | OCSF client and login screen | Joe | 4 | Done |
-| #15 | Client equipment management screen | Joe | 5 | Planned |
-| #16 | Client-server integration testing | Joe | 3 | Planned |
+| #15 | Client equipment management screen | Joe | 5 | Done |
+| #16 | Client-server integration testing | Moshe | 3 | Done |
+| #17 | Concurrent reservation testing | Moshe | 3 | Done |
 | #23 | Sprint Backlog documentation | Moshe | 3 | Done |
 
 **Sprint Review:**
 
-Pending sprint completion on December 10, 2026.
+Sprint 3 was completed on December 10, 2026.
+
+The distributed prototype was successfully integrated and tested.
+Client-server communication, database access, equipment updates,
+and optimistic locking were verified.
+
+Concurrent reservation testing (#17), originally planned for
+Sprint 4, was completed ahead of schedule.
+
+The remaining work includes final diagram synchronization,
+model-code consistency verification, JAR packaging,
+and the full distributed system rehearsal.
 
 ### Sprint 4: December 11 - December 17, 2026
 
@@ -217,7 +229,6 @@ and prepare Assignment 2 for submission.
 
 | Issue | Task | Owner | Estimated Hours | Status |
 |---|---|---|---:|---|
-| #17 | Concurrent reservation testing | Joe | 3 | Planned |
 | #18 | Build Server and Client JAR files | Dvir | 2 | Planned |
 | #19 | Distributed system rehearsal | Moshe | 3 | Planned |
 | #20 | Resource Reservation Sequence Diagram | Dvir | 4 | Planned |

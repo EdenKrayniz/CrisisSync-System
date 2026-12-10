@@ -30,6 +30,29 @@ start
 if (How is the report requested?) then
   -> [on demand];
   :Open the SLA report screen;
+  if (What action is requested?) then
+    -> [view existing report];
+    |ReportController|
+    :Load existing SLA reports;
+
+    if (Are reports available?) then
+      -> [yes];
+      :Display the list of reports;
+      |System Administrator|
+      :Select a report;
+      |ReportController|
+      :Display the selected report;
+    else
+      -> [no];
+      :Display a message that no reports are available;
+    endif
+
+    stop
+  else
+    -> [generate new report];
+    |System Administrator|
+    :Request a new SLA report;
+  endif
   |ReportController|
   :Display the month selection;
 
@@ -55,7 +78,14 @@ if (Did the retrieval succeed?) then
   :Check whether any event was completed in the month;
 else
   -> [database error];
-  :Store no report and report the failure to the System Administrator;
+  :Store no report and keep existing reports unchanged;
+  if (Who requested the report?) then
+    -> [on demand];
+    :Display an error message;
+  else
+    -> [end of month];
+    :Record the failure in the audit log;
+  endif
   stop
 endif
 
@@ -70,9 +100,10 @@ endif
 
 :Build the SLA report;
 
-fork
-  :Store the report;
-fork again
+:Store the report;
+
+if (Was the report stored successfully?) then
+  -> [yes];
   if (Who requested the report?) then
     -> [on demand];
     :Display the report to the System Administrator;
@@ -80,7 +111,16 @@ fork again
     -> [end of month];
     :Mark the report as available in View Reports;
   endif
-end fork
+else
+  -> [no];
+  if (Who requested the report?) then
+    -> [on demand];
+    :Display an error message;
+  else
+    -> [end of month];
+    :Record the failure in the audit log;
+  endif
+endif
 
 stop
 @enduml

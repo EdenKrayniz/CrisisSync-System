@@ -153,7 +153,15 @@ pushes `EQUIPMENT_UPDATED` to all connected clients, so every screen shows the n
   A reserves with the current version → `true`; B reserves with the old version → `false`;
   reserving item 103 (OutOfService) with the correct version → `false`, row unchanged.
 - `crisissync_proto.sql` resets the table (all versions = 1) before each test run.
-- A load test with many simultaneous requests is planned in #17 to verify NFR-03.
+- Integration testing (#16) was completed successfully. Client-server communication, equipment retrieval, equipment updates, and MySQL persistence were verified.
+- Concurrent reservation testing (#17) was completed successfully using three client instances on a single computer.
+    - All three clients attempted to reserve equipment 101 using version 1.
+    - CLIENT-3 succeeded, reserving the equipment for station 2.
+    - CLIENT-1 and CLIENT-2 received CONFLICT responses.
+    - All three clients displayed the same updated equipment state.
+    - MySQL confirmed the Reserved status, station ID 2, and version 2.
+    - Client disconnection and reconnection were verified in the Server Monitor.
+- Large-scale load testing for NFR-03 remains planned and has not yet been performed.
 
 ## Reserving a Package (several resources at once)
 
@@ -232,7 +240,7 @@ Result on 2026-12-07: **5 of 5 behaved as expected.**
 | 7 | Incomplete selection, two commanders, the same resource twice | Rejected on the client; re-rejected on the server with BAD_REQUEST | `findMissingItems` |
 | 8 | Server crash before / after COMMIT | Before: nothing saved. After: reservation remains saved, and a retry must not create a duplicate reservation | Transaction, task-state check |
 | 9 | Double click on Confirm | One reservation only | Task updated first |
-| 10 | 100 simultaneous requests for one resource, 1000 times (NFR-03) | Zero double and zero partial reservations | All of the above (#17) |
+| 10 | 100 simultaneous requests for one resource, 1000 times (NFR-03) | Zero double and zero partial reservations | All of the above (planned, not yet tested) |
 
 
 
