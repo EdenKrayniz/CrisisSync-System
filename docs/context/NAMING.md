@@ -32,6 +32,10 @@ Fill in during **#9 Class Diagram**. Every prototype class must appear here and 
 | `Equipment` | entity | `common.entity` | One row of the `Equipment` table; `Serializable` (#8) |
 | `EquipmentStatus` | enum | `common.entity` | `Available`, `Reserved`, `OutOfService` — same text as the `status` column (#8) |
 | `EquipmentType` | enum | `common.entity` | `Ambulance`, `FireTruck`, `Bulldozer`, `DecontaminationTent`, `Generator` — same text as the `equipment_type` column (#8) |
+| `ClientResourceController` | control | `client.control` | `loadAllEquipment(): CompletableFuture<List<Equipment>>`, `updateEquipment(equipmentId, newStatus, stationId, expectedVersion): CompletableFuture<EquipmentUpdateResult>`. Extracts server response envelopes and forwards equipment updates through `setEquipmentUpdateListener(listener: Consumer<Equipment>)` (#15) |
+| `EquipmentScreen` | boundary | `client.boundary` | Displays equipment, validates user input, shows update results and refreshes the table automatically through `Platform.runLater`. Preserves the selected equipment version for optimistic locking (#15) |
+| `EquipmentUpdateResult` | enum | `client.control` | `SUCCESS`, `CONFLICT`, `FAILURE`. Represents the update result returned by `ClientResourceController` without exposing the communication protocol to the screen (#15) |
+| `LoginScreen` | boundary | `client.boundary` | Creates the login view, validates connection details and establishes the server connection through `ClientUserController` on a background thread (#14, #15) |
 | `MessageType` | enum | `common.protocol` | The action inside `MessageEnvelope`: 26 request actions (one per client-controller method that needs the server; `ClientReportController.selectReport` is local) + 3 pushes (`EQUIPMENT_UPDATED`, `CREW_UPDATED`, `EVENT_UPDATED`); full list in the Class Diagram (#9). The prototype uses `GET_ALL_EQUIPMENT`, `UPDATE_EQUIPMENT`, `EQUIPMENT_UPDATED` (#8) |
 | `UpdateEquipmentRequest` | entity | `common.protocol` | Payload of `UPDATE_EQUIPMENT`: `equipmentId`, `newStatus`, `stationId`, `expectedVersion`; `Serializable` (#8, aligned with #9) |
 | `MessageEnvelope` | entity | `il.ac.braude.ocsfplus.protocol` (course framework) | Every message between client and server; `ResponseStatus` `OK` / `CONFLICT` for answers (reused, not ours) |
@@ -60,6 +64,8 @@ Fill in during **#9 Class Diagram**. Every prototype class must appear here and 
 | `ServerLauncher` / `ClientLauncher` | — | `server.control` / `client.control` | Skeleton entry points of the two JARs (#7). **TO DECIDE (#12, #14, #18):** the Class Diagram has `ServerApp` / `ClientApp` — rename the launchers or add them to the diagram, so code and diagram use the same names. A class that opens a window belongs in `*.boundary`. |
 | `ClientApp` / `ServerApp` | boundary | `client.boundary` / `server.boundary` | The JavaFX `Application` classes. They open the windows, so they are boundary. A screen switches screens by calling `ClientApp.showMainScreen(role)` / `showEventStatus(eventId)` itself; controllers never switch screens. |
 | One-way rule (no package cycle) | — | `client.control`, `server.control` | A control class never imports a `*.boundary` class. Client controllers return `CompletableFuture<...>` (or a plain result) and the screen calls its own `show...`; pushes reach screens through listeners (`CrisisSyncClient.onPush`). On the server, `CrisisSyncServer` reports to `ServerMonitorScreen` through a listener interface that the screen implements (#13). |
+
+- **DECIDED (#15):** Client controllers extract data and interpret response statuses from `MessageEnvelope`. Client screens receive application-level data and results, without importing `common.protocol` or OCSF+ protocol classes. Screens are responsible for input validation and displaying user-friendly messages.
 
 ## Enums and fixed values
 

@@ -288,7 +288,9 @@ AuditLogEntry "0..*" -- "0..1" EmergencyEvent : refers to
 ' ---------- client.boundary: JavaFX screens ----------
 
 class LoginScreen <<boundary>> {
+  + createView() : VBox
   + onLogIn()
+  - createConnectionThread(host : String, port : int) : Thread
   + showError(message : String)
 }
 
@@ -356,8 +358,24 @@ class CrewMemberScreen <<boundary>> {
 }
 
 class EquipmentScreen <<boundary>> {
-  + onUpdate()
+  - pendingUpdates : List<Equipment>
+  - selectedEquipment : Equipment
+  - refreshingTable : boolean
+  - updateInProgress : boolean
+  - equipmentLoading : boolean
+  + createView() : VBox
+  - configureTable()
+  - configureSelectionListener()
+  - loadEquipment()
+  - handleEquipmentResponse(items : List<Equipment>, error : Throwable)
+  - refreshEquipment(updatedEquipment : Equipment)
   + showEquipment(items : List<Equipment>)
+  + onUpdate()
+  - handleUpdateResponse(result : EquipmentUpdateResult, error : Throwable)
+  - registerEquipmentUpdates()
+  - handleEquipmentUpdate(equipment : Equipment)
+  - clearEquipmentSelection()
+  - showError(message : String)
   + showSuccess(message : String)
   + showConflict(message : String)
 }
@@ -398,12 +416,22 @@ class ClientUserController <<control>> {
 }
 
 class ClientResourceController <<control>> {
-  + loadAllEquipment()
-  + updateEquipment(equipmentId : int, newStatus : EquipmentStatus, stationId : int, expectedVersion : int)
+  - equipmentUpdateListener : Consumer<Equipment>
+  + loadAllEquipment() : CompletableFuture<List<Equipment>>
+  - extractEquipmentList(response : MessageEnvelope) : List<Equipment>
+  + updateEquipment(equipmentId : int, newStatus : EquipmentStatus, stationId : int, expectedVersion : int) : CompletableFuture<EquipmentUpdateResult>
+  - extractUpdateResult(response : MessageEnvelope) : EquipmentUpdateResult
+  + setEquipmentUpdateListener(listener : Consumer<Equipment>)
+  + handleResourceUpdate(push : MessageEnvelope)
   + updateCrewAvailability(crewId : int, reason : UnavailabilityReason)
   + startShift(available : boolean)
   + reportFault(equipmentId : int)
-  + handleResourceUpdate(push : MessageEnvelope)
+}
+
+enum EquipmentUpdateResult {
+  SUCCESS
+  CONFLICT
+  FAILURE
 }
 
 class ClientEventController <<control>> {
