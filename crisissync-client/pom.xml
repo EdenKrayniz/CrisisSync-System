@@ -61,7 +61,7 @@
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>client.control.ClientLauncher</mainClass>
+                                    <mainClass>client.boundary.ClientApp</mainClass>
                                 </transformer>
                             </transformers>
                             <filters>
