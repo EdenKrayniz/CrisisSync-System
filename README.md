@@ -67,7 +67,7 @@ java -jar crisissync-client/target/G17_Prototype_Client.jar
 ```
 
 Enter the server's IP address and port 5555, then click Connect. On the server computer itself, use 127.0.0.1.
-```
+
 
 ## Database
 
