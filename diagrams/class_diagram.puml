@@ -383,8 +383,8 @@ class EquipmentScreen <<boundary>> {
 ' ---------- server.boundary: contact points with the outside ----------
 
 class ServerMonitorScreen <<boundary>> {
-  + showClientConnected(ip : String, hostName : String)
-  + showClientDisconnected(ip : String)
+  + showClientConnected(clientId : String, ip : String, hostName : String)
+  + showClientDisconnected(clientId : String)
   + appendLog(line : String)
 }
 
@@ -473,6 +473,19 @@ class CrisisSyncServer <<control>> {
   # onClientConnected(clientId : String, client : ConnectionToClient)
   # onClientDisconnected(clientId : String, client : ConnectionToClient, reason : String)
   # serverStarted()
+  + setListener(listener : ServerActivityListener)
+}
+
+' The server reports connections and its log to this listener. ServerMonitorScreen implements it,
+' so the server (control) never depends on the screen (boundary): no package cycle.
+abstract class ServerActivityListener <<control>> {
+  {abstract} + showClientConnected(clientId : String, ip : String, hostName : String)
+  {abstract} + showClientDisconnected(clientId : String)
+  {abstract} + appendLog(line : String)
+}
+
+class ServerLauncher <<control>> {
+  + {static} createServer(port : int) : CrisisSyncServer
 }
 
 class UserController <<control>> {
@@ -581,7 +594,8 @@ CrisisSyncServer "1" -- "1" InitialDataLoader : routes requests to
 
 ' ---------- Relationships: server boundaries ----------
 
-ServerMonitorScreen "1" -- "1" CrisisSyncServer : displays the activity of
+ServerMonitorScreen --|> ServerActivityListener
+CrisisSyncServer "1" -- "0..1" ServerActivityListener : reports its activity to
 EventController "1" -- "1" SettlementAdapter : requests settlement through
 MonthEndScheduler "1" -- "1" ReportController : triggers
 
@@ -784,6 +798,8 @@ ClientApp "1" -- "1" EquipmentScreen : opens
 
 ServerApp "1" -- "1" ServerMonitorScreen : opens
 ServerApp "1" -- "1" CrisisSyncServer : starts
+ServerApp "1" -- "1" ServerLauncher : creates the server through
+ServerLauncher "1" -- "1" CrisisSyncServer : creates
 
 ' ---------- server.dao ----------
 
