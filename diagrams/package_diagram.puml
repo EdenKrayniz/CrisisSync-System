@@ -45,5 +45,6 @@ ServerControl ..> OCSFPlus : <<access>>
 ServerControl ..> OCSF : <<access>>
 OCSFPlus ..> OCSF : <<import>>
 ServerDAO ..> JDBC : <<access>>
+ServerControl ..> JDBC : <<access>>
 
 @enduml
