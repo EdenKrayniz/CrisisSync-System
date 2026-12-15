@@ -33,10 +33,10 @@
 
 | Team Member | Scrum Role | Primary Responsibilities |
 |---|---|---|
-| Eden Krainits | Product Owner | Requirements, architecture and backlog prioritization |
-| Moshe Ben Shabat | Scrum Master | Team coordination, database, integration and documentation |
-| Dvir Klein | Developer | Java infrastructure, server development and OCSF communication |
-| Joe Abou Ghannam | Developer | UML modeling, system design and testing |
+| Eden Krainits | Product Owner | Requirements, backlog prioritization, activity and class diagrams, OCSF server, broadcast and server monitor UI |
+| Moshe Ben Shabat | Scrum Master | Team coordination, package and SLA sequence diagrams, database, integration testing and documentation |
+| Dvir Klein | Developer | Class, package and sequence diagrams, Java infrastructure, communication protocol, data access and concurrency |
+| Joe Abou Ghannam | Developer | Activity and class diagrams, system design, OCSF client, JavaFX client UI and testing |
 
 ## System Diagrams
 
@@ -252,6 +252,6 @@ Every submitted artifact was reviewed by its owner, who can explain and justify 
 | Team Member | Tool | How it was used |
 |---|---|---|
 | Dvir Klein | Claude (Anthropic) | Reviewing the class, package and sequence diagrams against the code; checking PlantUML syntax; auditing the ECB layering (imports per layer); explaining optimistic locking and the race scenario for study; drafting team messages and step-by-step Visual Paradigm instructions. All changes were applied and verified by me (Maven build, running both JARs, race test). |
-| Eden Krainits | | |
-| Joe Abou Ghannam | | |
-| Moshe Ben Shabat | | |
+| Eden Krainits | Claude (Anthropic) | Step-by-step guidance while I wrote the OCSF server (`CrisisSyncServer`, `ResourceController`) and the Server Monitor UI (`ServerActivityListener`, `ServerMonitorScreen`, `ServerApp`): each class, method and name was explained before I typed it. Writing `RaceTestClient` (three concurrent clients reserving item 101), which I reviewed line by line and ran against MySQL. Explaining and checking the Maven build of both JARs (`clean` + `package`, shade, JAR content checks, running them from the terminal). Checking the repository against the Assignment 2 requirements and organizing the GitHub issues, labels and milestones. I tested every change and can explain all of my code. |
+| Joe Abou Ghannam | ChatGPT (OpenAI) | Assisting with the design and refinement of activity and class diagrams; generating and reviewing PlantUML code; checking consistency between system requirements, use cases, UML diagrams and Java implementation; verifying the optimistic locking mechanism; providing step-by-step guidance for Visual Paradigm, Git and Maven; assisting with building, running and testing JAR files; and explaining architectural decisions and technical concepts. All AI suggestions were reviewed, and changes were applied and verified by me. |
+| Moshe Ben Shabat | ChatGPT (OpenAI) | Understanding assignment requirements and software engineering concepts; designing, reviewing and refining UML diagrams; assisting with PlantUML syntax and diagram consistency; supporting code development, debugging and concurrency testing; reviewing consistency between the system architecture, class diagrams, sequence diagrams and source code; and assisting with technical documentation and GitHub task management. AI-generated suggestions were reviewed and adapted as needed. I take responsibility for the submitted work, technical decisions and understanding of the system. |

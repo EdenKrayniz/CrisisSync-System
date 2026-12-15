@@ -29,10 +29,10 @@
 
 | Team Member | Scrum Role | Primary Responsibilities |
 |---|---|---|
-| Eden Krainits | Product Owner | Requirements, architecture and backlog prioritization |
-| Moshe Ben Shabat | Scrum Master | Team coordination, database, integration and documentation |
-| Dvir Klein | Developer | Java infrastructure, server development and OCSF communication |
-| Joe Abou Ghannam | Developer | UML modeling, system design and testing |
+| Eden Krainits | Product Owner | Requirements, backlog prioritization, activity and class diagrams, OCSF server, broadcast and server monitor UI |
+| Moshe Ben Shabat | Scrum Master | Team coordination, package and SLA sequence diagrams, database, integration testing and documentation |
+| Dvir Klein | Developer | Class, package and sequence diagrams, Java infrastructure, communication protocol, data access and concurrency |
+| Joe Abou Ghannam | Developer | Activity and class diagrams, system design, OCSF client, JavaFX client UI and testing |
 
 ### Flexible Task Assignment
 
