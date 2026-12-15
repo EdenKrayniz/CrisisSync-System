@@ -386,6 +386,7 @@ class ServerMonitorScreen <<boundary>> {
   + showClientConnected(clientId : String, ip : String, hostName : String)
   + showClientDisconnected(clientId : String)
   + appendLog(line : String)
+  + show(stage : Stage)
 }
 
 class SettlementAdapter <<boundary>> {
@@ -474,6 +475,8 @@ class CrisisSyncServer <<control>> {
   # onClientDisconnected(clientId : String, client : ConnectionToClient, reason : String)
   # serverStarted()
   + setListener(listener : ServerActivityListener)
+  - handleGetAll(request : MessageEnvelope, client : ConnectionToClient) : MessageEnvelope
+  - handleUpdate(request : MessageEnvelope, client : ConnectionToClient) : MessageEnvelope
 }
 
 ' The server reports connections and its log to this listener. ServerMonitorScreen implements it,
