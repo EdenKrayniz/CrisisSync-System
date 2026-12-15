@@ -232,7 +232,7 @@ and prepare Assignment 2 for submission.
 | #18 | Build Server and Client JAR files | Eden & Dvir | 2 | Done |
 | #19 | Distributed system rehearsal | Moshe | 3 | Planned |
 | #20 | Resource Reservation Sequence Diagram | Dvir | 4 | Done |
-| #21 | SLA Sequence Diagram | Moshe | 4 | Planned |
+| #21 | SLA Sequence Diagram | Moshe & Dvir | 4 | Done |
 | #22 | Model-code consistency check | Eden | 3 | Planned |
 | #24 | Architecture documentation | Moshe | 3 | Planned |
 | #25 | Team code walkthrough | Moshe | 3 | Planned |
