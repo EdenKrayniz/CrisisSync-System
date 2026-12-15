@@ -242,5 +242,16 @@ Result on 2026-12-07: **5 of 5 behaved as expected.**
 | 9 | Double click on Confirm | One reservation only | Task updated first |
 | 10 | 100 simultaneous requests for one resource, 1000 times (NFR-03) | Zero double and zero partial reservations | All of the above (planned, not yet tested) |
 
+---
 
+## AI Tools Disclosure
 
+In line with the course AI policy, each team member lists the AI tools they used and how.
+Every submitted artifact was reviewed by its owner, who can explain and justify it.
+
+| Team Member | Tool | How it was used |
+|---|---|---|
+| Dvir Klein | Claude (Anthropic) | Reviewing the class, package and sequence diagrams against the code; checking PlantUML syntax; auditing the ECB layering (imports per layer); explaining optimistic locking and the race scenario for study; drafting team messages and step-by-step Visual Paradigm instructions. All changes were applied and verified by me (Maven build, running both JARs, race test). |
+| Eden Krainits | | |
+| Joe Abou Ghannam | | |
+| Moshe Ben Shabat | | |
