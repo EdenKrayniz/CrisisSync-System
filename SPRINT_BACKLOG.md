@@ -236,7 +236,7 @@ and prepare Assignment 2 for submission.
 | #19 | Distributed system rehearsal | Moshe | 3 | Carried over |
 | #20 | Resource Reservation Sequence Diagram | Dvir | 4 | Done |
 | #21 | SLA Sequence Diagram | Moshe & Dvir | 4 | Done |
-| #22 | Model-code consistency check | Eden | 3 | In Progress |
+| #22 | Model-code consistency check | Eden | 3 | Done |
 | #24 | Architecture documentation | Moshe | 3 | In Progress |
 | #25 | Team code walkthrough | Moshe | 3 | Carried over |
 | #26 | Prepare submission package | Moshe | 2 | Planned |
@@ -250,8 +250,9 @@ The distributed prototype and both sequence diagrams were completed.
 The SLA Activity Diagram was updated with Fork/Join nodes,
 and the final Server and Client JAR files were rebuilt and tested.
 
-Final model-code consistency verification, architecture
-documentation and submission packaging are pending completion.
+Model-code consistency verification was completed.
+Architecture documentation and submission packaging
+are pending completion.
 
 The distributed system rehearsal (#19) and team code
 walkthrough (#25) were carried over to the defense
