@@ -82,6 +82,9 @@ for the CrisisSync system.
 | #24 | Create ARCHITECTURE.md |
 | #25 | Perform team code walkthrough |
 | #26 | Prepare submission package |
+| #48 | Add Fork/Join to SLA Activity Diagram |
+| #49 | Finalize sprint statuses and responsibility table |
+| #50 | Rebuild and test final Server and Client JAR files |
 
 ### Assignment 3 - Planned System Development
 
@@ -139,7 +142,7 @@ Planned or In Progress.
 At the end of each sprint, every task is marked
 as Done or Carried over.
 
-Status snapshot: 08-12-2026.
+Status snapshot: 15-12-2026.
 
 ### Sprint 1: November 20 - November 26, 2026
 
@@ -230,17 +233,29 @@ and prepare Assignment 2 for submission.
 | Issue | Task | Owner | Estimated Hours | Status |
 |---|---|---|---:|---|
 | #18 | Build Server and Client JAR files | Eden & Dvir | 2 | Done |
-| #19 | Distributed system rehearsal | Moshe | 3 | Planned |
+| #19 | Distributed system rehearsal | Moshe | 3 | Carried over |
 | #20 | Resource Reservation Sequence Diagram | Dvir | 4 | Done |
 | #21 | SLA Sequence Diagram | Moshe & Dvir | 4 | Done |
-| #22 | Model-code consistency check | Eden | 3 | Planned |
-| #24 | Architecture documentation | Moshe | 3 | Planned |
-| #25 | Team code walkthrough | Moshe | 3 | Planned |
+| #22 | Model-code consistency check | Eden | 3 | In Progress |
+| #24 | Architecture documentation | Moshe | 3 | In Progress |
+| #25 | Team code walkthrough | Moshe | 3 | Carried over |
 | #26 | Prepare submission package | Moshe | 2 | Planned |
+| #48 | SLA Activity Diagram Fork/Join | Eden & Joe | TBD | Done |
+| #49 | Final sprint statuses and responsibility table | Moshe | TBD | In Progress |
+| #50 | Rebuild and test final JAR files | Eden | TBD | Done |
 
 **Sprint Review:**
 
-Pending sprint completion on December 17, 2026.
+The distributed prototype and both sequence diagrams were completed.
+The SLA Activity Diagram was updated with Fork/Join nodes,
+and the final Server and Client JAR files were rebuilt and tested.
+
+Final model-code consistency verification, architecture
+documentation and submission packaging are pending completion.
+
+The distributed system rehearsal (#19) and team code
+walkthrough (#25) were carried over to the defense
+preparation scheduled for December 24, 2026.
 
 ---
 
