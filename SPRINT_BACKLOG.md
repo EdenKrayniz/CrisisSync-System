@@ -124,6 +124,10 @@ project progresses.
 
 Each sprint lasts one week.
 
+The backlog follows the four-sprint structure described
+in the assignment instructions. The grading table refers
+to five sprints, but no clarification has been received.
+
 Task assignments are flexible and may be adjusted
 according to team availability, progress and dependencies.
 
@@ -142,7 +146,7 @@ Planned or In Progress.
 At the end of each sprint, every task is marked
 as Done or Carried over.
 
-Status snapshot: 15-12-2026.
+Status snapshot: 16-12-2026.
 
 ### Sprint 1: November 20 - November 26, 2026
 
@@ -192,7 +196,7 @@ and optimistic locking.
 
 | Issue | Task | Owner | Estimated Hours | Status |
 |---|---|---|---:|---|
-| #1 | Team roles and responsibilities | Moshe | 1 | In Progress |
+| #1 | Team roles and responsibilities | Moshe | 1 | Carried over |
 | #3 | Package Diagram | Moshe | 3 | Done |
 | #5 | SLA Activity Diagram | Eden & Joe | 4 | Done |
 | #6 | MySQL database and Equipment table | Moshe | 2 | Done |
@@ -232,16 +236,17 @@ and prepare Assignment 2 for submission.
 
 | Issue | Task | Owner | Estimated Hours | Status |
 |---|---|---|---:|---|
+| #1 | Team roles and responsibilities | Moshe | 1 | Done |
 | #18 | Build Server and Client JAR files | Eden & Dvir | 2 | Done |
 | #19 | Distributed system rehearsal | Moshe | 3 | Carried over |
 | #20 | Resource Reservation Sequence Diagram | Dvir | 4 | Done |
 | #21 | SLA Sequence Diagram | Moshe & Dvir | 4 | Done |
 | #22 | Model-code consistency check | Eden | 3 | Done |
-| #24 | Architecture documentation | Moshe | 3 | In Progress |
+| #24 | Architecture documentation | Moshe | 3 | Done |
 | #25 | Team code walkthrough | Moshe | 3 | Carried over |
 | #26 | Prepare submission package | Moshe | 2 | Planned |
 | #48 | SLA Activity Diagram Fork/Join | Eden & Joe | TBD | Done |
-| #49 | Final sprint statuses and responsibility table | Moshe | TBD | In Progress |
+| #49 | Final sprint statuses and responsibility table | Moshe | TBD | Done |
 | #50 | Rebuild and test final JAR files | Eden | TBD | Done |
 
 **Sprint Review:**
@@ -250,9 +255,10 @@ The distributed prototype and both sequence diagrams were completed.
 The SLA Activity Diagram was updated with Fork/Join nodes,
 and the final Server and Client JAR files were rebuilt and tested.
 
-Model-code consistency verification was completed.
-Architecture documentation and submission packaging
-are pending completion.
+Model-code consistency verification and architecture
+documentation were completed.
+Team roles and responsibilities were finalized.
+Submission packaging is pending completion.
 
 The distributed system rehearsal (#19) and team code
 walkthrough (#25) were carried over to the defense
