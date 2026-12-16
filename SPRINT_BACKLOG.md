@@ -244,21 +244,22 @@ and prepare Assignment 2 for submission.
 | #22 | Model-code consistency check | Eden | 3 | Done |
 | #24 | Architecture documentation | Moshe | 3 | Done |
 | #25 | Team code walkthrough | Moshe | 3 | Carried over |
-| #26 | Prepare submission package | Moshe | 2 | Planned |
-| #48 | SLA Activity Diagram Fork/Join | Eden & Joe | TBD | Done |
+| #26 | Prepare submission package | Moshe | 2 | Done |
+| #48 | SLA Activity Diagram Fork/Join | Eden & Joe | TBD | Not planned |
 | #49 | Final sprint statuses and responsibility table | Moshe | TBD | Done |
 | #50 | Rebuild and test final JAR files | Eden | TBD | Done |
 
 **Sprint Review:**
 
 The distributed prototype and both sequence diagrams were completed.
-The SLA Activity Diagram was updated with Fork/Join nodes,
-and the final Server and Client JAR files were rebuilt and tested.
+The SLA Activity Diagram remained unchanged following
+the team's decision to close issue #48 as Not planned.
+The final Server and Client JAR files were rebuilt and tested.
 
 Model-code consistency verification and architecture
 documentation were completed.
 Team roles and responsibilities were finalized.
-Submission packaging is pending completion.
+Submission packaging is scheduled for completion on December 16, 2026.
 
 The distributed system rehearsal (#19) and team code
 walkthrough (#25) were carried over to the defense
